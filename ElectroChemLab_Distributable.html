@@ -1,0 +1,4377 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ElectroChem Lab — Reproducible Electrochemical Analysis</title>
+    <meta name="description"
+        content="Reproducible electrochemical properties analysis: CV, LSV, EIS, GCD, CA with session save/load and report export." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+/* ════════════════════════════════════════════════════
+   ElectroChem Lab — Design System
+   ════════════════════════════════════════════════════ */
+:root {
+  --bg-deep: #07090f;
+  --bg-card: #0d1117;
+  --bg-elevated: #131921;
+  --bg-input: #181f2e;
+  --bg-hover: #1a2236;
+  --border: #1c2840;
+  --border-glow: #263c6a;
+  --border-soft: #1a2236;
+
+  --accent: #3b82f6;
+  --accent-light: #60a5fa;
+  --accent-dim: rgba(59, 130, 246, 0.14);
+  --accent-glow: rgba(59, 130, 246, 0.22);
+
+  --green: #10b981;
+  --green-dim: rgba(16, 185, 129, 0.14);
+  --purple: #8b5cf6;
+  --purple-dim: rgba(139, 92, 246, 0.14);
+  --orange: #f59e0b;
+  --orange-dim: rgba(245, 158, 11, 0.14);
+  --red: #ef4444;
+  --red-dim: rgba(239, 68, 68, 0.14);
+  --cyan: #06b6d4;
+  --cyan-dim: rgba(6, 182, 212, 0.14);
+  --pink: #ec4899;
+  --pink-dim: rgba(236, 72, 153, 0.14);
+
+  --text-primary: #dde6f0;
+  --text-secondary: #7c93b0;
+  --text-muted: #3d5270;
+  --text-dim: #253348;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --sidebar-w: 304px;
+  --header-h: 56px;
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.6);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── App Layout ──────────────────────────────────── */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-body {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── Header ──────────────────────────────────────── */
+#app-header {
+  height: var(--header-h);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+  z-index: 50;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+  box-shadow: 0 0 14px var(--accent-glow);
+}
+
+.logo-text h1 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  background: linear-gradient(135deg, var(--accent-light), var(--purple));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.logo-text p {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+}
+
+.version-badge {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--accent-dim);
+  border: 1px solid var(--border-glow);
+  color: var(--accent-light);
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.session-badge {
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-family: 'JetBrains Mono', monospace;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.session-badge.saved {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--green-dim);
+}
+
+.session-badge.unsaved {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: var(--orange-dim);
+}
+
+/* ── Sidebar ──────────────────────────────────────── */
+.sidebar {
+  background: var(--bg-card);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.sidebar-tab {
+  flex: 1;
+  padding: 11px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  border-bottom: 2px solid transparent;
+  transition: all 0.18s;
+  font-family: 'Inter', sans-serif;
+}
+
+.sidebar-tab:hover {
+  color: var(--text-secondary);
+}
+
+.sidebar-tab.active {
+  color: var(--accent-light);
+  border-bottom-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.sidebar-pane {
+  display: none;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  flex: 1;
+}
+
+.sidebar-pane.active {
+  display: flex;
+}
+
+.sb-section {
+  padding: 14px 14px 0;
+}
+
+.sb-section:last-child {
+  padding-bottom: 14px;
+}
+
+/* ── Section titles ──────────────────────────────── */
+.section-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+/* ── Divider ─────────────────────────────────────── */
+.sb-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 12px 0;
+}
+
+/* ── Analysis Type Tabs ──────────────────────────── */
+.type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.type-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  transition: all 0.15s;
+  width: 100%;
+}
+
+.type-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.type-btn.active {
+  background: var(--bg-elevated);
+  border-color: var(--border-glow);
+  color: var(--accent-light);
+  box-shadow: inset 0 0 0 1px var(--accent-dim);
+}
+
+.type-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.type-name {
+  flex: 1;
+  font-weight: 500;
+}
+
+.type-tag {
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--text-muted);
+  transition: all 0.15s;
+}
+
+.type-btn.active .type-tag {
+  border-color: var(--accent);
+  color: var(--accent-light);
+  background: var(--accent-dim);
+}
+
+/* ── Forms ───────────────────────────────────────── */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-row {
+  display: flex;
+  gap: 8px;
+}
+
+.form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.form-item label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.2px;
+}
+
+.form-item label .unit {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+}
+
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+select option {
+  background: var(--bg-elevated);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 108px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+input[type="range"] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 3px;
+  background: var(--border);
+  border-radius: 3px;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-val {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-light);
+  min-width: 24px;
+  text-align: right;
+}
+
+/* ── Buttons ─────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+
+.btn-md {
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.btn-sm {
+  padding: 6px 11px;
+  font-size: 11px;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #1d4ed8);
+  color: #fff;
+  box-shadow: 0 3px 12px rgba(59, 130, 246, 0.3);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 5px 18px rgba(59, 130, 246, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, var(--green), #047857);
+  color: #fff;
+  box-shadow: 0 3px 12px rgba(16, 185, 129, 0.25);
+}
+
+.btn-success:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn-purple {
+  background: linear-gradient(135deg, var(--purple), #6d28d9);
+  color: #fff;
+  box-shadow: 0 3px 12px rgba(139, 92, 246, 0.25);
+}
+
+.btn-purple:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent-light);
+  background: var(--accent-dim);
+}
+
+.btn-danger {
+  background: var(--bg-elevated);
+  color: var(--red);
+  border: 1px solid var(--border);
+}
+
+.btn-danger:hover {
+  background: var(--red-dim);
+  border-color: var(--red);
+}
+
+.btn-orange {
+  background: linear-gradient(135deg, var(--orange), #b45309);
+  color: #fff;
+}
+
+.btn-orange:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* ── Hint box ────────────────────────────────────── */
+.hint-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-glow);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.hint-box strong {
+  color: var(--accent-light);
+}
+
+.hint-box.green-hint {
+  border-left-color: var(--green);
+}
+
+.hint-box.green-hint strong {
+  color: var(--green);
+}
+
+/* ── Toggle ──────────────────────────────────────── */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  gap: 8px;
+}
+
+.toggle {
+  position: relative;
+  width: 32px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.tog-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  cursor: pointer;
+  transition: 0.18s;
+}
+
+.tog-slider::before {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  left: 2px;
+  top: 2px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  transition: 0.18s;
+}
+
+.toggle input:checked+.tog-slider {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle input:checked+.tog-slider::before {
+  transform: translateX(15px);
+  background: #fff;
+}
+
+/* ── Color swatches ──────────────────────────────── */
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.25);
+}
+
+.color-swatch.selected {
+  border-color: #fff;
+  transform: scale(1.15);
+}
+
+/* ── Drop zone ───────────────────────────────────── */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.18s;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.drop-zone:hover,
+.drop-zone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent-light);
+}
+
+.drop-icon {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+/* ── Series list ─────────────────────────────────── */
+.series-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.series-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.series-item:hover {
+  border-color: var(--border-glow);
+}
+
+.series-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.series-name {
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-pts {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.series-del {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  transition: all 0.15s;
+  font-family: monospace;
+}
+
+.series-del:hover {
+  background: var(--red-dim);
+  color: var(--red);
+}
+
+.series-item.hidden-series {
+  opacity: 0.38;
+}
+
+/* ── Session history ─────────────────────────────── */
+.history-item {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.history-item:hover {
+  border-color: var(--border-glow);
+}
+
+.history-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.history-type {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.history-time {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.history-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.history-params {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── Main Panel ──────────────────────────────────── */
+.main-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── Plot Toolbar ────────────────────────────────── */
+.plot-toolbar {
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.toolbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolbar-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.toolbar-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.toolbar-right {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ── Chart Container ─────────────────────────────── */
+.chart-container {
+  flex: 1;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  background: var(--bg-deep);
+  min-height: 0;
+}
+
+#plotly-chart {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-height: 420px;
+  box-shadow: var(--shadow-md);
+}
+
+/* ── Stats Bar ───────────────────────────────────── */
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s;
+}
+
+.stat-card:hover {
+  border-color: var(--border-glow);
+}
+
+.stat-label {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: 17px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.stat-unit {
+  font-size: 9.5px;
+  color: var(--text-secondary);
+}
+
+/* ── Results Panel ───────────────────────────────── */
+.results-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.results-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.results-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.results-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.result-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.result-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.result-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.result-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s, transform 0.15s;
+  animation: slideIn 0.3s ease;
+}
+
+.result-card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-1px);
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rc-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rc-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.rc-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.rc-desc {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.rc-value {
+  font-size: 22px;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.1;
+}
+
+.rc-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-left: 3px;
+}
+
+.rc-formula {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+  background: var(--bg-input);
+  border-radius: 4px;
+  padding: 3px 6px;
+  line-height: 1.5;
+}
+
+.params-snapshot {
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.params-snapshot .ps-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 5px;
+}
+
+.ps-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ps-key {
+  color: var(--text-muted);
+}
+
+.ps-val {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-light);
+}
+
+/* ── Toast ───────────────────────────────────────── */
+#toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-glow);
+  color: var(--text-primary);
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  box-shadow: var(--shadow-lg);
+  display: none;
+  z-index: 9999;
+  animation: slideIn 0.22s ease;
+}
+
+#toast.show {
+  display: block;
+}
+
+#toast.success {
+  border-color: var(--green);
+}
+
+#toast.error {
+  border-color: var(--red);
+}
+
+#toast.info {
+  border-color: var(--accent);
+}
+
+/* ── Scrollbar ───────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-glow);
+}
+
+/* ── Misc ────────────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  padding: 16px;
+  line-height: 1.8;
+}
+
+.empty-state .es-icon {
+  font-size: 26px;
+  margin-bottom: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.chip-blue {
+  background: var(--accent-dim);
+  color: var(--accent-light);
+  border: 1px solid var(--accent);
+}
+
+.chip-green {
+  background: var(--green-dim);
+  color: var(--green);
+  border: 1px solid var(--green);
+}
+
+.chip-purple {
+  background: var(--purple-dim);
+  color: var(--purple);
+  border: 1px solid var(--purple);
+}
+
+.chip-orange {
+  background: var(--orange-dim);
+  color: var(--orange);
+  border: 1px solid var(--orange);
+}
+
+.chip-red {
+  background: var(--red-dim);
+  color: var(--red);
+  border: 1px solid var(--red);
+}
+
+@media (max-width: 800px) {
+  .app-body {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    max-height: 45vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   EIS Lab — Scoped Styles
+   ════════════════════════════════════════════════════ */
+.eis-lab {
+  --eis-bg: #0a0e14;
+  --eis-panel: #111720;
+  --eis-panel2: #161d29;
+  --eis-border: #1e2d40;
+  --eis-accent: #00d4aa;
+  --eis-accent2: #0088ff;
+  --eis-text: #e0eaf5;
+  --eis-muted: #5a7a99;
+  --eis-label: #8ab4cc;
+  --eis-mono: 'Space Mono', 'JetBrains Mono', monospace;
+  --eis-sans: 'DM Sans', 'Inter', sans-serif;
+  font-family: var(--eis-sans);
+  color: var(--eis-text);
+}
+
+.eis-grid {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.eis-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eis-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.eis-panel {
+  background: var(--eis-panel);
+  border: 1px solid var(--eis-border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.eis-panel-header {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--eis-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--eis-panel2);
+}
+
+.eis-panel-title {
+  font-family: var(--eis-mono);
+  font-size: 10px;
+  color: var(--eis-label);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eis-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--eis-accent);
+  box-shadow: 0 0 8px var(--eis-accent);
+  flex-shrink: 0;
+}
+
+.eis-panel-body {
+  padding: 16px;
+}
+
+.eis-section-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--eis-muted);
+  margin: 12px 0 8px;
+  font-family: var(--eis-mono);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eis-section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--eis-border);
+}
+
+.eis-form-row {
+  margin-bottom: 10px;
+}
+
+.eis-form-row label {
+  display: block;
+  font-size: 11px;
+  color: var(--eis-label);
+  margin-bottom: 4px;
+}
+
+.eis-form-row input,
+.eis-form-row select,
+.eis-form-row textarea {
+  width: 100%;
+  background: var(--eis-bg);
+  border: 1px solid var(--eis-border);
+  border-radius: 7px;
+  color: var(--eis-text);
+  font-family: var(--eis-mono);
+  font-size: 12px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.2s;
+  appearance: none;
+}
+
+.eis-form-row input:focus,
+.eis-form-row select:focus,
+.eis-form-row textarea:focus {
+  border-color: var(--eis-accent);
+  box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1);
+}
+
+.eis-form-row textarea {
+  resize: vertical;
+  font-size: 11px;
+}
+
+.eis-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.eis-range-row {
+  margin-bottom: 12px;
+}
+
+.eis-range-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--eis-label);
+  margin-bottom: 5px;
+}
+
+.eis-range-row label span {
+  color: var(--eis-accent);
+  font-family: var(--eis-mono);
+}
+
+.eis-lab input[type=range] {
+  width: 100%;
+  -webkit-appearance: none;
+  height: 4px;
+  background: var(--eis-border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.eis-lab input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--eis-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 212, 170, 0.5);
+}
+
+.eis-circuit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.eis-circuit-card {
+  border: 1px solid var(--eis-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--eis-bg);
+}
+
+.eis-circuit-card:hover {
+  border-color: var(--eis-accent2);
+  background: rgba(0, 136, 255, 0.05);
+}
+
+.eis-circuit-card.active {
+  border-color: var(--eis-accent);
+  background: rgba(0, 212, 170, 0.07);
+  box-shadow: 0 0 16px rgba(0, 212, 170, 0.12);
+}
+
+.eis-cname {
+  font-family: var(--eis-mono);
+  font-size: 11px;
+  color: var(--eis-text);
+}
+
+.eis-cdesc {
+  font-size: 10px;
+  color: var(--eis-muted);
+}
+
+.eis-shape-preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.eis-shape-btn {
+  border: 1px solid var(--eis-border);
+  border-radius: 7px;
+  padding: 6px;
+  cursor: pointer;
+  background: var(--eis-bg);
+  text-align: center;
+  transition: all 0.2s;
+}
+
+.eis-shape-btn:hover {
+  border-color: var(--eis-accent2);
+}
+
+.eis-shape-btn.active {
+  border-color: var(--eis-accent);
+  background: rgba(0, 212, 170, 0.07);
+}
+
+.eis-shape-btn span {
+  display: block;
+  font-size: 9px;
+  color: var(--eis-muted);
+  margin-top: 2px;
+}
+
+.eis-btn {
+  padding: 9px 16px;
+  border-radius: 7px;
+  border: none;
+  font-family: var(--eis-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.eis-btn-primary {
+  background: var(--eis-accent);
+  color: #000;
+  font-weight: 700;
+  width: 100%;
+  text-align: center;
+}
+
+.eis-btn-primary:hover {
+  background: #00ffcc;
+  box-shadow: 0 0 16px rgba(0, 212, 170, 0.4);
+  transform: translateY(-1px);
+}
+
+.eis-btn-secondary {
+  background: transparent;
+  color: var(--eis-accent2);
+  border: 1px solid var(--eis-accent2);
+}
+
+.eis-btn-secondary:hover {
+  background: rgba(0, 136, 255, 0.1);
+}
+
+.eis-upload-zone {
+  border: 2px dashed var(--eis-border);
+  border-radius: 10px;
+  padding: 18px 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--eis-bg);
+  position: relative;
+}
+
+.eis-upload-zone:hover,
+.eis-upload-zone.drag-over {
+  border-color: var(--eis-accent);
+  background: rgba(0, 212, 170, 0.05);
+}
+
+.eis-upload-zone input[type=file] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.eis-charts-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.eis-chart-wrap {
+  position: relative;
+  height: 260px;
+}
+
+.eis-chart-wrap canvas {
+  border-radius: 8px;
+}
+
+.eis-chart-axis {
+  text-align: center;
+  font-family: var(--eis-mono);
+  font-size: 9px;
+  color: var(--eis-muted);
+  margin-top: 4px;
+}
+
+.eis-results-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.eis-result-card {
+  background: var(--eis-bg);
+  border: 1px solid var(--eis-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  transition: border-color 0.3s;
+}
+
+.eis-result-card.highlight {
+  border-color: var(--eis-accent);
+}
+
+.eis-rc-label {
+  font-size: 9px;
+  color: var(--eis-muted);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+.eis-rc-value {
+  font-family: var(--eis-mono);
+  font-size: 18px;
+  color: var(--eis-accent);
+  font-weight: 700;
+}
+
+.eis-rc-unit {
+  font-family: var(--eis-mono);
+  font-size: 10px;
+  color: var(--eis-label);
+  margin-top: 2px;
+}
+
+.eis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.eis-table th {
+  font-family: var(--eis-mono);
+  font-size: 9px;
+  color: var(--eis-muted);
+  letter-spacing: 1px;
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--eis-border);
+  background: var(--eis-panel2);
+}
+
+.eis-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(30, 45, 64, 0.5);
+  color: var(--eis-text);
+}
+
+.eis-table .val {
+  font-family: var(--eis-mono);
+  color: var(--eis-accent2);
+}
+
+.eis-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-family: var(--eis-mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid;
+}
+
+.eis-tag.pos {
+  color: #00ff9d;
+  border-color: #00ff9d;
+  background: rgba(0, 255, 157, 0.07);
+}
+
+.eis-tag.neg {
+  color: #ffb347;
+  border-color: #ffb347;
+  background: rgba(255, 179, 71, 0.07);
+}
+
+.eis-plot-tab {
+  font-family: var(--eis-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid var(--eis-border);
+  color: var(--eis-muted);
+  background: transparent;
+  transition: all 0.2s;
+}
+
+.eis-plot-tab.active {
+  border-color: var(--eis-accent);
+  color: var(--eis-accent);
+  background: rgba(0, 212, 170, 0.08);
+}
+
+.eis-plot-tab:hover:not(.active) {
+  border-color: var(--eis-label);
+  color: var(--eis-label);
+}
+
+.eis-ai-response {
+  background: var(--eis-bg);
+  border: 1px solid var(--eis-border);
+  border-radius: 10px;
+  padding: 16px;
+  min-height: 80px;
+}
+
+.eis-ai-title {
+  font-weight: 600;
+  color: var(--eis-accent2);
+  margin-top: 6px;
+}
+
+.eis-ai-hl {
+  color: var(--eis-accent);
+  font-family: var(--eis-mono);
+  font-size: 11px;
+}
+
+/* EIS Lab sidebar button */
+.eis-lab-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, rgba(0, 212, 170, 0.08), rgba(0, 136, 255, 0.08));
+  color: #00d4aa;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  transition: all 0.15s;
+  width: 100%;
+  font-weight: 600;
+}
+
+.eis-lab-btn:hover {
+  background: linear-gradient(135deg, rgba(0, 212, 170, 0.15), rgba(0, 136, 255, 0.15));
+  border-color: rgba(0, 212, 170, 0.3);
+}
+
+.eis-lab-btn.active {
+  background: linear-gradient(135deg, rgba(0, 212, 170, 0.2), rgba(0, 136, 255, 0.2));
+  border-color: #00d4aa;
+  box-shadow: 0 0 14px rgba(0, 212, 170, 0.15);
+}
+
+@media (max-width: 1100px) {
+  .eis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .eis-results-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .eis-charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Condition pills */
+.eis-cond-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--eis-mono);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid;
+  cursor: pointer;
+  background: var(--eis-bg);
+  transition: all 0.2s;
+}
+
+.eis-cond-pill:hover {
+  opacity: 0.85;
+}
+
+.eis-cond-pill.active {
+  background: rgba(0, 212, 170, 0.06);
+  font-weight: 600;
+}
+</style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header id="app-header"></header>
+        <!-- Body -->
+        <div class="app-body">
+            <aside id="app-sidebar" class="sidebar"></aside>
+            <main id="app-main" class="main-panel"></main>
+            <main id="eis-lab-panel" class="main-panel"
+                style="display:none; overflow-y:auto; padding:20px; background:#0a0e14;"></main>
+        </div>
+    </div>
+    <!-- Toast notification -->
+    <div id="toast"></div>
+    <!-- Session load input -->
+    <input type="file" id="sessionFileInput" accept=".json" style="display:none" />
+    <!-- CSV import input -->
+    <input type="file" id="csvFileInput" accept=".csv,.txt,.xlsx,.xls" style="display:none" />
+
+    <script>
+
+// ==================== config.js ====================
+/* ════════════════════════════════════════════════════
+   Analysis Types & Sample Data Configuration
+   ════════════════════════════════════════════════════ */
+const TYPE_CONFIG = {
+    cv: {
+        title: 'Cyclic Voltammetry (CV)',
+        subtitle: 'Current vs. Potential — Specific Capacitance & Peak Analysis',
+        xLabel: 'Potential (V)',
+        yLabel: 'Current (mA)',
+        hint: '<strong>CV:</strong> Column 1 = Potential (V), Column 2 = Current (mA)',
+        params: ['mass', 'scanRate', 'vWindow'],
+        sample: [
+            [-0.8, -0.05], [-0.6, -0.03], [-0.4, -0.02], [-0.2, -0.01],
+            [0, 0.01], [0.2, 0.05], [0.4, 0.18], [0.6, 0.42],
+            [0.8, 0.65], [1.0, 0.52], [1.2, 0.3], [1.4, 0.15],
+            [1.2, 0.08], [1.0, 0.02], [0.8, -0.04], [0.6, -0.14],
+            [0.4, -0.28], [0.2, -0.15], [0.0, -0.06], [-0.2, -0.03],
+            [-0.4, -0.02], [-0.6, -0.01], [-0.8, -0.05],
+        ],
+    },
+    lsv: {
+        title: 'Linear Sweep Voltammetry (LSV)',
+        subtitle: 'Current vs. Potential — Onset Potential & Limiting Current',
+        xLabel: 'Potential (V)',
+        yLabel: 'Current Density (mA cm⁻²)',
+        hint: '<strong>LSV:</strong> Column 1 = Potential (V), Column 2 = Current/Current Density',
+        params: ['area'],
+        sample: [
+            [0.0, -0.01], [0.1, -0.02], [0.2, -0.03], [0.3, -0.05],
+            [0.35, -0.12], [0.4, -0.45], [0.45, -1.20], [0.5, -2.80],
+            [0.55, -4.50], [0.60, -5.20], [0.65, -5.60], [0.70, -5.80],
+            [0.75, -5.90], [0.80, -5.95],
+        ],
+    },
+    'eis-nyquist': {
+        title: 'EIS — Nyquist Plot',
+        subtitle: "-Z'' (Ω) vs. Z' (Ω) — Resistance & Conductivity",
+        xLabel: "Z' (Ω)",
+        yLabel: "-Z'' (Ω)",
+        hint: "<strong>Nyquist:</strong> Column 1 = Z' (Ω), Column 2 = −Z'' (Ω), Column 3 = Freq (Hz) [opt]",
+        params: ['area', 'thickness', 'biasPotential', 'ocp', 'refPotential', 'concentration', 'electronCount'],
+        sample: [
+            [5.1, 0.4, 100000], [5.8, 1.2, 50000], [7.0, 3.0, 10000], [9.5, 6.5, 5000], [13, 10.5, 1000],
+            [18, 14.2, 500], [24, 16.8, 100], [30, 17.5, 50], [38, 16.0, 10], [46, 13.2, 5],
+            [55, 10.0, 1], [64, 7.2, 0.5], [72, 5.2, 0.1], [80, 3.8, 0.05], [88, 2.7, 0.01],
+            [95, 2.0, 0.005], [100, 1.6, 0.001],
+        ],
+    },
+    'eis-bode': {
+        title: 'EIS — Bode Plot',
+        subtitle: '|Z| (Ω) & Phase (°) vs. Frequency (Hz)',
+        xLabel: 'Frequency (Hz)',
+        yLabel: '|Z| (Ω)',
+        hint: '<strong>Bode:</strong> Col 1 = Frequency, Col 2 = |Z|, Col 3 = Phase [optional]',
+        params: ['area', 'thickness'],
+        sample: [
+            [0.01, 210, -72], [0.05, 185, -68], [0.1, 160, -63], [0.5, 120, -55],
+            [1, 90, -48], [5, 60, -38], [10, 42, -30], [50, 24, -18],
+            [100, 18, -12], [500, 12, -6], [1000, 10, -3], [5000, 8, -1],
+            [10000, 7, -0.5],
+        ],
+    },
+    gcd: {
+        title: 'Galvanostatic Charge/Discharge (GCD)',
+        subtitle: 'Potential vs. Time — Capacitance & Energy Density',
+        xLabel: 'Time (s)',
+        yLabel: 'Potential (V)',
+        hint: '<strong>GCD:</strong> Column 1 = Time (s), Column 2 = Potential (V)',
+        params: ['mass', 'appliedCurrent', 'vWindow'],
+        sample: [
+            [0, 0.00], [5, 0.08], [10, 0.16], [18, 0.25], [28, 0.35],
+            [40, 0.46], [55, 0.58], [72, 0.68], [90, 0.78], [110, 0.88],
+            [130, 0.96], [145, 1.00], [148, 0.98], [152, 0.90], [160, 0.80],
+            [172, 0.70], [186, 0.60], [202, 0.50], [220, 0.40], [240, 0.30],
+            [262, 0.20], [285, 0.10], [300, 0.02],
+        ],
+    },
+    ca: {
+        title: 'Chronoamperometry (CA)',
+        subtitle: 'Current vs. Time — Cottrell Diffusion Analysis',
+        xLabel: 'Time (s)',
+        yLabel: 'Current (mA)',
+        hint: '<strong>CA:</strong> Column 1 = Time (s), Column 2 = Current (mA)',
+        params: ['area', 'electronCount', 'concentration'],
+        sample: [
+            [0.1, 8.5], [1, 5.2], [2, 3.8], [3, 3.0], [4, 2.6], [5, 2.3], [6, 2.1],
+            [8, 1.9], [10, 1.75], [14, 1.64], [18, 1.56], [25, 1.48], [35, 1.43],
+            [50, 1.38], [70, 1.34], [100, 1.30], [140, 1.27], [200, 1.25],
+        ],
+    },
+};
+
+// Parameter dictionary for UI rendering
+const PARAMS_DICT = {
+    mass: { label: 'Electrode Mass', unit: 'mg', default: 1.0 },
+    area: { label: 'Electrode Area', unit: 'cm²', default: 1.0 },
+    thickness: { label: 'Thickness', unit: 'cm', default: 0.01 },
+    scanRate: { label: 'Scan Rate', unit: 'mV/s', default: 10 },
+    vWindow: { label: 'Potential Window (ΔV)', unit: 'V', default: 1.0 },
+    appliedCurrent: { label: 'Applied Current', unit: 'mA', default: 1.0 },
+    electronCount: { label: 'Electrons (n)', unit: '', default: 1 },
+    concentration: { label: 'Concentration', unit: 'mol/cm³', default: 0.001 },
+    biasPotential: { label: 'Bias Potential', unit: 'V', default: 0.0 },
+    ocp: { label: 'OCP', unit: 'V', default: 0.0 },
+    refPotential: { label: 'Ref Potential', unit: 'V', default: 0.21 },
+};
+
+// Colors palette for series
+const COLORS = [
+    '#3b82f6', '#10b981', '#f59e0b', '#ef4444',
+    '#8b5cf6', '#06b6d4', '#f97316', '#ec4899'
+];
+
+// ── Equivalent Circuit Model Definitions ────────────────────────
+// Each model defines:
+//   title, desc, diagram (ASCII art), paramKeys,
+//   simulate(params, freqs) → { zReal[], zImag[] }
+const CIRCUIT_MODELS = {
+    randles: {
+        title: 'Randles',
+        desc: 'Rs + (Rct ‖ Cdl)',
+        diagram: '─[ Rs ]──┬──[ Rct ]──┬──\n          │           │\n          └───| Cdl |──┘',
+        paramKeys: ['Rs', 'Rct', 'Cdl'],
+        simulate(p, freqs) {
+            const zR = [], zI = [];
+            for (const f of freqs) {
+                const w = 2 * Math.PI * f;
+                // Z_parallel = 1 / (1/Rct + jwCdl)
+                // = Rct / (1 + jwRctCdl)
+                const denom = 1 + (w * p.Rct * p.Cdl) ** 2;
+                const Zp_re = p.Rct / denom;
+                const Zp_im = -w * p.Rct * p.Rct * p.Cdl / denom;
+                zR.push(p.Rs + Zp_re);
+                zI.push(-Zp_im); // we store -Z''
+            }
+            return { zReal: zR, zImag: zI };
+        }
+    },
+    'randles-warburg': {
+        title: 'Randles + Warburg',
+        desc: 'Rs + (( Rct + W ) ‖ Cdl)',
+        diagram: '─[ Rs ]──┬──[ Rct ]──[ W ]──┬──\n          │                    │\n          └──────| Cdl |───────┘',
+        paramKeys: ['Rs', 'Rct', 'Cdl', 'Aw'],
+        simulate(p, freqs) {
+            const zR = [], zI = [];
+            for (const f of freqs) {
+                const w = 2 * Math.PI * f;
+                const sqrtW = Math.sqrt(w);
+                // Warburg: Zw = Aw/sqrt(w) * (1 - j)
+                const Zw_re = p.Aw / sqrtW;
+                const Zw_im = -p.Aw / sqrtW;
+                // Faradaic: Zf = Rct + Zw
+                const Zf_re = p.Rct + Zw_re;
+                const Zf_im = Zw_im;
+                // Capacitor: Yc = jwCdl → Yc_re=0, Yc_im=wCdl
+                // Y_total = 1/Zf + Yc
+                const Zf_mag2 = Zf_re * Zf_re + Zf_im * Zf_im;
+                const Yf_re = Zf_re / Zf_mag2;
+                const Yf_im = -Zf_im / Zf_mag2;
+                const Yt_re = Yf_re;
+                const Yt_im = Yf_im + w * p.Cdl;
+                const Yt_mag2 = Yt_re * Yt_re + Yt_im * Yt_im;
+                const Zp_re = Yt_re / Yt_mag2;
+                const Zp_im = -Yt_im / Yt_mag2;
+                zR.push(p.Rs + Zp_re);
+                zI.push(-Zp_im);
+            }
+            return { zReal: zR, zImag: zI };
+        }
+    },
+    'r-rc-rc': {
+        title: 'R(RC)(RC)',
+        desc: 'Rs + (R1 ‖ C1) + (R2 ‖ C2)',
+        diagram: '─[ Rs ]──┬──[ R1 ]──┬──┬──[ R2 ]──┬──\n          │          │  │          │\n          └──| C1 |──┘  └──| C2 |──┘',
+        paramKeys: ['Rs', 'R1', 'C1', 'R2', 'C2'],
+        simulate(p, freqs) {
+            const zR = [], zI = [];
+            for (const f of freqs) {
+                const w = 2 * Math.PI * f;
+                // First RC parallel
+                const d1 = 1 + (w * p.R1 * p.C1) ** 2;
+                const Z1_re = p.R1 / d1;
+                const Z1_im = -w * p.R1 * p.R1 * p.C1 / d1;
+                // Second RC parallel
+                const d2 = 1 + (w * p.R2 * p.C2) ** 2;
+                const Z2_re = p.R2 / d2;
+                const Z2_im = -w * p.R2 * p.R2 * p.C2 / d2;
+                zR.push(p.Rs + Z1_re + Z2_re);
+                zI.push(-(Z1_im + Z2_im));
+            }
+            return { zReal: zR, zImag: zI };
+        }
+    },
+    'simple-rc': {
+        title: 'Simple RC',
+        desc: 'Rs + C',
+        diagram: '─[ Rs ]──| C |──',
+        paramKeys: ['Rs', 'C'],
+        simulate(p, freqs) {
+            const zR = [], zI = [];
+            for (const f of freqs) {
+                const w = 2 * Math.PI * f;
+                zR.push(p.Rs);
+                zI.push(1 / (w * p.C)); // -Z'' = 1/(wC)
+            }
+            return { zReal: zR, zImag: zI };
+        }
+    },
+    'cpe-randles': {
+        title: 'CPE Randles',
+        desc: 'Rs + (Rct ‖ CPE)',
+        diagram: '─[ Rs ]──┬──[ Rct ]──┬──\n          │           │\n          └──[ CPE ]──┘',
+        paramKeys: ['Rs', 'Rct', 'Q', 'alpha'],
+        simulate(p, freqs) {
+            const zR = [], zI = [];
+            for (const f of freqs) {
+                const w = 2 * Math.PI * f;
+                // CPE admittance: Y_cpe = Q * (jw)^alpha
+                const angle = p.alpha * Math.PI / 2;
+                const mag = p.Q * Math.pow(w, p.alpha);
+                const Yc_re = mag * Math.cos(angle);
+                const Yc_im = mag * Math.sin(angle);
+                // Y_total = 1/Rct + Y_cpe
+                const Yt_re = 1 / p.Rct + Yc_re;
+                const Yt_im = Yc_im;
+                const Yt_mag2 = Yt_re * Yt_re + Yt_im * Yt_im;
+                const Zp_re = Yt_re / Yt_mag2;
+                const Zp_im = -Yt_im / Yt_mag2;
+                zR.push(p.Rs + Zp_re);
+                zI.push(-Zp_im);
+            }
+            return { zReal: zR, zImag: zI };
+        }
+    }
+};
+
+
+// ==================== store.js ====================
+/* ════════════════════════════════════════════════════
+   Central State Store (Vanilla JS class-based)
+   ════════════════════════════════════════════════════ */
+
+
+class Store {
+    constructor() {
+        this.state = {
+            type: 'cv',
+            series: [],
+            params: this.getDefaultParams(),
+            results: null, // latest calculation results
+            circuitModel: 'randles', // selected equivalent circuit model
+            circuitFit: null, // simulated overlay data + fit metrics
+            logX: false,
+            logY: false,
+            style: {
+                showGrid: true, showLegend: true,
+                smoothLines: false, zeroLines: true, fillCurve: false
+            },
+            history: [] // session history
+        };
+        this.listeners = [];
+    }
+
+    getDefaultParams() {
+        const p = {};
+        for (const [k, v] of Object.entries(PARAMS_DICT)) p[k] = v.default;
+        return p;
+    }
+
+    // Subscribe to changes
+    subscribe(fn) {
+        this.listeners.push(fn);
+        return () => { this.listeners = this.listeners.filter(l => l !== fn); };
+    }
+
+    // Notify listeners
+    notify() {
+        // Clone state so consumers can't directly mutate
+        const snapshot = JSON.parse(JSON.stringify(this.state));
+        this.listeners.forEach(fn => fn(snapshot));
+    }
+
+    // Action: Set analysis type
+    setType(type) {
+        this.state.type = type;
+        this.state.logX = false;
+        this.state.logY = false;
+        this.state.results = null; // clear results
+        this.state.circuitFit = null;
+        this.notify();
+    }
+
+    // Action: Set circuit model
+    setCircuitModel(key) {
+        this.state.circuitModel = key;
+        this.state.circuitFit = null;
+        this.notify();
+    }
+
+    // Action: Set circuit fit data
+    setCircuitFit(fitData) {
+        this.state.circuitFit = fitData;
+        this.notify();
+    }
+
+    // Action: Add data series
+    addSeries(seriesObj) {
+        this.state.series.push(seriesObj);
+        this.notify();
+    }
+
+    // Action: Remove series
+    removeSeries(idx) {
+        this.state.series.splice(idx, 1);
+        this.notify();
+    }
+
+    // Action: Toggle series visibility
+    toggleSeries(idx) {
+        this.state.series[idx].visible = !this.state.series[idx].visible;
+        this.notify();
+    }
+
+    clearSeries() {
+        this.state.series = [];
+        this.state.results = null;
+        this.notify();
+    }
+
+    // Action: Update a specific parameter
+    setParameter(key, value) {
+        this.state.params[key] = parseFloat(value) || 0;
+        this.notify(); // maybe don't trigger full re-render on every keystroke, but fine for simple app
+    }
+
+    // Action: Set calculation results
+    setResults(res) {
+        this.state.results = res;
+        // Log to history
+        if (res) {
+            this.state.history.unshift({
+                id: Date.now(),
+                type: this.state.type,
+                time: new Date().toLocaleTimeString(),
+                numSeries: this.state.series.filter(s => s.visible).length,
+                paramsSnapshot: { ...this.state.params },
+                results: res
+            });
+            if (this.state.history.length > 50) this.state.history.pop();
+        }
+        this.notify();
+    }
+
+    // Action: Update plot styles/toggles
+    setStyle(key, val) {
+        this.state.style[key] = val;
+        this.notify();
+    }
+
+    setLogScale(axis, val) {
+        if (axis === 'X') this.state.logX = val;
+        else this.state.logY = val;
+        this.notify();
+    }
+
+    // Action: Save session state
+    exportSession() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(this.state));
+        const a = document.createElement('a');
+        a.href = dataStr;
+        a.download = `electrochem_session_${Date.now()}.json`;
+        a.click();
+    }
+
+    // Action: Load session state
+    importSession(jsonStr) {
+        try {
+            const parsed = JSON.parse(jsonStr);
+            if (parsed.type && parsed.series && parsed.params) {
+                this.state = parsed;
+                this.notify();
+                return true;
+            }
+            return false;
+        } catch (e) {
+            console.error(e);
+            return false;
+        }
+    }
+
+    getState() {
+        return this.state;
+    }
+}
+
+const store = new Store();
+
+
+// ==================== calculations.js ====================
+/* ════════════════════════════════════════════════════
+   Electrochemical Calculations Engine
+   ════════════════════════════════════════════════════ */
+
+
+/**
+ * Main coordinator function. Given an analysis type, data, and parameters,
+ * it returns an array of result blocks to render.
+ */
+function calculateProperties(type, seriesData, params) {
+    if (!seriesData || seriesData.xs.length === 0) return null;
+    const { xs, ys } = seriesData;
+    const p = params; // user params object mapping 'mass' -> value
+
+    switch (type) {
+        case 'cv': return calcCV(xs, ys, p);
+        case 'gcd': return calcGCD(xs, ys, p);
+        case 'eis-nyquist': return calcNyquist(xs, ys, seriesData.zs, p);
+        case 'eis-bode': return calcBode(xs, ys, seriesData.zs, p);
+        case 'lsv': return calcLSV(xs, ys, p);
+        case 'ca': return calcCA(xs, ys, p);
+        default: return null;
+    }
+}
+
+// ── 1. Cyclic Voltammetry (CV) ─────────────────────────────────
+function calcCV(V, I, p) {
+    // Integrate using trapezoidal rule: area = 0.5 * sum((V_i+1 - V_i) * (I_i+1 + I_i))
+    let area = 0;
+    for (let i = 0; i < V.length - 1; i++) {
+        area += 0.5 * Math.abs(V[i + 1] - V[i]) * Math.abs(I[i + 1] + I[i]);
+    }
+    // Formula: Cs = Integral / (2 * scanRate * dV * mass)
+    // I is in mA, V is in V. scanRate usually mV/s -> V/s = scanRate/1000
+    // mass in mg -> g = mass/1000. => Area in (mA*V). 
+    // Cs unit: F/g = (A/g) * s / V. 
+    // Let's normalize everything to standard SI temporarily or equivalent.
+    // Integral is mA*V.  mass_g = p.mass / 1000. scanRate_V_s = p.scanRate / 1000
+    // Cs = Integral(mA*V) / (2 * scanRate_V_s(V/s) * dV(V) * mass_g(g)) * 10^-3 to get A instead of mA
+    // Cs = Integral / (2 * scanRate/1000 * dV * mass/1000) * 1e-3 = Integral / (2 * scanRate * dV * mass) * 1000
+    const dV = p.vWindow || 1.0;
+    const v_Vs = (p.scanRate || 10) / 1000;
+    const m_g = (p.mass || 1.0) / 1000;
+
+    const Cs = (area * 1e-3) / (2 * v_Vs * dV * m_g);
+
+    // Peak analysis
+    const maxI = Math.max(...I);
+    const minI = Math.min(...I);
+    const Epa = V[I.indexOf(maxI)];
+    const Epc = V[I.indexOf(minI)];
+    const dEp = Math.abs(Epa - Epc);
+
+    return [
+        {
+            title: 'Specific Capacitance', results: [
+                { label: 'Cs', value: Cs.toFixed(1), unit: 'F/g', desc: 'Specific Capacitance', formula: 'C_s = ∫|I|dV / (2·V·ΔV·m)', color: 'blue', _raw: Cs },
+                { label: 'Integral Area', value: area.toFixed(4), unit: 'mA·V', desc: 'Cyclic Voltammetry Loop Area', formula: '∫|I|dV', color: 'blue', _raw: area }
+            ]
+        },
+        {
+            title: 'Peak Analysis', results: [
+                { label: 'E_pa', value: Epa.toFixed(3), unit: 'V', desc: 'Anodic Peak Potential', formula: 'V at max(I)', color: 'orange', _raw: Epa },
+                { label: 'I_pa', value: maxI.toFixed(2), unit: 'mA', desc: 'Anodic Peak Current', formula: 'max(I)', color: 'pink', _raw: maxI },
+                { label: 'E_pc', value: Epc.toFixed(3), unit: 'V', desc: 'Cathodic Peak Potential', formula: 'V at min(I)', color: 'green', _raw: Epc },
+                { label: 'I_pc', value: minI.toFixed(2), unit: 'mA', desc: 'Cathodic Peak Current', formula: 'min(I)', color: 'cyan', _raw: minI },
+                { label: 'ΔEp', value: (dEp * 1000).toFixed(1), unit: 'mV', desc: 'Peak Potential Separation', formula: '|E_pa - E_pc|', color: 'purple', _raw: dEp * 1000 }
+            ]
+        }
+    ];
+}
+
+// ── 2. Galvanostatic Charge/Discharge (GCD) ────────────────────
+function calcGCD(t, V, p) {
+    // Find peak potential to separate charge and discharge
+    const maxV = Math.max(...V);
+    const maxIdx = V.indexOf(maxV);
+
+    const t_charge = t[maxIdx] - t[0];
+    const t_discharge = t[t.length - 1] - t[maxIdx];
+    const I_A = (p.appliedCurrent || 1.0) / 1000; // mA to A
+    const m_g = (p.mass || 1.0) / 1000; // mg to g
+    const dV = p.vWindow || maxV - Math.min(...V) || 1.0;
+
+    // Cs = I * t_d / (dV * m)
+    const Cs = (I_A * t_discharge) / (dV * m_g);
+
+    // E = 0.5 * Cs * dV^2 / 3.6  [Wh/kg]
+    const E = (0.5 * Cs * dV * dV) / 3.6;
+
+    // P = E / (t_d / 3600) [W/kg]
+    const P = E / (t_discharge / 3600);
+
+    // Coulombic Efficiency = t_d / t_c
+    const CE = t_charge > 0 ? (t_discharge / t_charge) * 100 : 0;
+
+    return [
+        {
+            title: 'Capacitance & Efficiency', results: [
+                { label: 'Cs', value: Cs.toFixed(1), unit: 'F/g', desc: 'Specific Capacitance', formula: 'C_s = I·Δt / (ΔV·m)', color: 'blue', _raw: Cs },
+                { label: 'η', value: CE.toFixed(1), unit: '%', desc: 'Coulombic Efficiency', formula: 't_discharge / t_charge', color: 'green', _raw: CE }
+            ]
+        },
+        {
+            title: 'Energy & Power Density', results: [
+                { label: 'E', value: E.toFixed(2), unit: 'Wh/kg', desc: 'Energy Density', formula: 'E = ½·Cs·ΔV² / 3.6', color: 'orange', _raw: E },
+                { label: 'P', value: P.toFixed(0), unit: 'W/kg', desc: 'Power Density', formula: 'P = E / t_h', color: 'purple', _raw: P }
+            ]
+        }
+    ];
+}
+
+// ── 3. EIS Nyquist ─────────────────────────────────────────────
+function calcNyquist(Zreal, Zimag, freq, p) {
+    // Rs = X intercept at high freq (min Zreal)
+    const Rs = Math.min(...Zreal);
+
+    // Rct: find max -Zimag (apex), then find local minimum of -Zimag after apex
+    const maxZimagVal = Math.max(...Zimag);
+    const apexIdx = Zimag.indexOf(maxZimagVal);
+    let minIdxAfterApex = apexIdx;
+    for (let i = apexIdx; i < Zimag.length; i++) {
+        if (Zimag[i] < Zimag[minIdxAfterApex]) minIdxAfterApex = i;
+    }
+
+    let Rct = 0;
+    if (minIdxAfterApex > apexIdx) {
+        Rct = Zreal[minIdxAfterApex] - Rs;
+    } else {
+        Rct = Math.max(...Zreal) - Rs;
+    }
+
+    // Equivalent Circuit: Cdl = 1 / (Rct * 2 * pi * f_max)
+    let Cdl = null;
+    let CdlValue = '-';
+    if (freq && freq.length > apexIdx && freq[apexIdx]) {
+        const f_max = freq[apexIdx];
+        Cdl = 1 / (Rct * 2 * Math.PI * f_max);
+        CdlValue = Cdl.toExponential(2);
+    }
+
+    // Conductivity σ = L / (Rs * A)
+    const L = p.thickness || 0.01; // cm
+    const A = p.area || 1.0; // cm^2
+    const sigma = L / (Rs * A); // S/cm
+
+    // Electroactive Ability (Exchange current & Rate constant)
+    // eta = |Bias - OCP|
+    // j0 = RT / (n F Rct A cosh(n f eta / 2))
+    // k0 = j0 / (n F C)
+    const R_const = 8.314; // J/(mol K)
+    const T = 298.15; // K
+    const F = 96485; // C/mol
+    const n = p.electronCount || 1;
+    const C = p.concentration || 0.001; // mol/cm^3
+    const eta = Math.abs((p.biasPotential || 0) - (p.ocp || 0));
+
+    const coshTerm = Math.cosh(0.5 * n * F * eta / (R_const * T));
+    const j0 = (R_const * T) / (n * F * Rct * A * coshTerm); // A/cm^2
+    const k0 = j0 / (n * F * C); // cm/s
+
+    return [
+        {
+            title: 'Impedance Parameters', results: [
+                { label: 'R_s', value: Rs.toFixed(2), unit: 'Ω', desc: 'Solution Resistance', formula: 'Z\' intercept', color: 'blue', _raw: Rs },
+                { label: 'R_ct', value: Rct.toFixed(2), unit: 'Ω', desc: 'Charge Transfer Resistance', formula: 'Diameter of semicircle', color: 'orange', _raw: Rct },
+                { label: 'σ', value: sigma.toExponential(2), unit: 'S/cm', desc: 'Ionic Conductivity', formula: 'σ = L / (R_s · A)', color: 'green', _raw: sigma }
+            ]
+        },
+        {
+            title: 'Equivalent Circuit', results: [
+                { label: 'C_dl', value: CdlValue, unit: 'F', desc: 'Double Layer Capacitance', formula: '1 / (R_ct · 2π · f_max)', color: 'purple', _raw: Cdl || 0 }
+            ]
+        },
+        {
+            title: 'Electroactive Ability', results: [
+                { label: 'j_0', value: j0.toExponential(2), unit: 'A/cm²', desc: 'Exchange Current Density', formula: 'RT / (n F R_ct A)', color: 'pink', _raw: j0 },
+                { label: 'k^0', value: k0.toExponential(2), unit: 'cm/s', desc: 'Standard Rate Constant', formula: 'j_0 / (n F C)', color: 'cyan', _raw: k0 }
+            ]
+        }
+    ];
+}
+
+// ── 4. EIS Bode ────────────────────────────────────────────────
+function calcBode(freq, Zmag, phase, p) {
+    // Find |Z| at 1 Hz by interpolation/nearest neighbor
+    let z1Hz = 0;
+    let phase1Hz = 0;
+    if (freq.length > 0) {
+        let bestDist = Infinity;
+        let bestIdx = 0;
+        for (let i = 0; i < freq.length; i++) {
+            const dist = Math.abs(freq[i] - 1.0);
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+            }
+        }
+        z1Hz = Zmag[bestIdx];
+        if (phase && phase.length > 0) phase1Hz = phase[bestIdx];
+    }
+
+    const L = p.thickness || 0.01;
+    const A = p.area || 1.0;
+    const sigma = L / ((z1Hz || 1) * A);
+
+    return [
+        {
+            title: 'Properties at 1 Hz', results: [
+                { label: '|Z|₁₋ₕz', value: z1Hz.toFixed(2), unit: 'Ω', desc: 'Impedance Magnitude at 1Hz', formula: '|Z| where f = 1Hz', color: 'blue', _raw: z1Hz },
+                { label: 'Phase', value: phase1Hz.toFixed(1), unit: '°', desc: 'Phase Angle at 1Hz', formula: 'Phase where f = 1Hz', color: 'purple', _raw: phase1Hz },
+                { label: 'σ_eff', value: sigma.toExponential(2), unit: 'S/cm', desc: 'Effective Conductivity', formula: 'L / (|Z|₁₋ₕz · A)', color: 'green', _raw: sigma }
+            ]
+        }
+    ];
+}
+
+// ── 5. Linear Sweep Voltammetry (LSV) ──────────────────────────
+function calcLSV(V, I, p) {
+    const maxI = Math.max(...I.map(Math.abs));
+    // Limit current approx max |I|
+    const J_limit = maxI;
+    const I_onset_thresh = J_limit * 0.05; // 5% of max
+
+    // Find onset: first point where |I| > 5% of max
+    let onsetE = V[0];
+    for (let i = 0; i < V.length; i++) {
+        if (Math.abs(I[i]) >= I_onset_thresh) {
+            onsetE = V[i];
+            break;
+        }
+    }
+
+    // Find Half-wave E_1/2: first point where |I| > 50% of max
+    let halfE = V[0];
+    for (let i = 0; i < V.length; i++) {
+        if (Math.abs(I[i]) >= J_limit * 0.5) {
+            halfE = V[i];
+            break;
+        }
+    }
+
+    return [
+        {
+            title: 'Electrocatalytic Properties', results: [
+                { label: 'E_onset', value: onsetE.toFixed(3), unit: 'V', desc: 'Onset Potential', formula: 'E at |J| = 5% max', color: 'blue', _raw: onsetE },
+                { label: 'E_½', value: halfE.toFixed(3), unit: 'V', desc: 'Half-Wave Potential', formula: 'E at |J| = 50% max', color: 'orange', _raw: halfE },
+                { label: '|J_max|', value: J_limit.toFixed(2), unit: 'mA', desc: 'Limiting Current Density', formula: 'max(|J|)', color: 'purple', _raw: J_limit }
+            ]
+        }
+    ];
+}
+
+// ── 6. Chronoamperometry (CA) ──────────────────────────────────
+function calcCA(t, I, p) {
+    // Cottrell eq: I = n F A C sqrt(D) / (sqrt(pi) sqrt(t))
+    // Plot I vs 1/sqrt(t), slope m = n F A C sqrt(D) / sqrt(pi)
+    // D = (m * sqrt(pi) / (n F A C))^2
+
+    // Linear regression of I vs 1/sqrt(t)
+    const F = 96485; // Faraday constant
+    const n = p.electronCount || 1;
+    const A = p.area || 1.0;
+    const C = p.concentration || 0.001; // mol/cm^3
+
+    let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+    let N = 0;
+
+    for (let i = 0; i < t.length; i++) {
+        if (t[i] > 0) { // Avoid div by zero
+            const x = 1 / Math.sqrt(t[i]);
+            const y = I[i] / 1000; // I to Amps
+            sumX += x; sumY += y;
+            sumXY += x * y; sumX2 += x * x;
+            N++;
+        }
+    }
+
+    let slope = 0;
+    if (N > 1) {
+        slope = (N * sumXY - sumX * sumY) / (N * sumX2 - sumX * sumX);
+    }
+
+    const sqrtD = (Math.abs(slope) * Math.sqrt(Math.PI)) / (n * F * A * C);
+    const D = sqrtD * sqrtD;
+
+    return [
+        {
+            title: 'Cottrell Analysis', results: [
+                { label: 'D', value: D.toExponential(2), unit: 'cm²/s', desc: 'Diffusion Coefficient', formula: 'slope²·π / (nFAC)²', color: 'blue', _raw: D },
+                { label: 'Slope', value: slope.toExponential(2), unit: 'A·s^½', desc: 'I vs t⁻½ slope', formula: 'Linear fit slope', color: 'orange', _raw: slope }
+            ]
+        }
+    ];
+}
+
+// ── 7. Equivalent Circuit Fitting & Simulation ─────────────────
+/**
+ * Given experimental Nyquist data and a model key, extract parameters
+ * from the data heuristically, simulate the model's impedance, and
+ * return the overlay data + goodness-of-fit.
+ */
+function fitCircuitToData(modelKey, Zreal, Zimag, freq) {
+    const model = CIRCUIT_MODELS[modelKey];
+    if (!model) return null;
+
+    // ── Extract base parameters from experimental data ──
+    const Rs = Math.min(...Zreal);
+
+    const maxZimagVal = Math.max(...Zimag);
+    const apexIdx = Zimag.indexOf(maxZimagVal);
+    let minIdxAfterApex = apexIdx;
+    for (let i = apexIdx; i < Zimag.length; i++) {
+        if (Zimag[i] < Zimag[minIdxAfterApex]) minIdxAfterApex = i;
+    }
+    const Rct = (minIdxAfterApex > apexIdx)
+        ? Zreal[minIdxAfterApex] - Rs
+        : Math.max(...Zreal) - Rs;
+
+    // Cdl from apex frequency
+    let Cdl = 1e-5; // fallback
+    if (freq && freq.length > apexIdx && freq[apexIdx] > 0) {
+        Cdl = 1 / (Rct * 2 * Math.PI * freq[apexIdx]);
+    }
+
+    // ── Build parameter object depending on model ──
+    const p = { Rs, Rct, Cdl };
+
+    if (modelKey === 'randles-warburg') {
+        // Estimate Warburg coefficient from low-freq tail slope
+        // At low freqs (after semicircle), Z'' ≈ Aw/sqrt(w)
+        // Use last few data points to estimate Aw
+        const tailStart = Math.max(minIdxAfterApex, Math.floor(Zreal.length * 0.7));
+        let Aw = 10; // fallback
+        if (freq && tailStart < Zreal.length - 1) {
+            const tailFreqs = freq.slice(tailStart);
+            const tailZimag = Zimag.slice(tailStart);
+            if (tailFreqs.length > 0 && tailFreqs[0] > 0) {
+                Aw = tailZimag[0] * Math.sqrt(2 * Math.PI * tailFreqs[0]);
+                if (Aw <= 0 || !isFinite(Aw)) Aw = 10;
+            }
+        }
+        p.Aw = Aw;
+    }
+
+    if (modelKey === 'r-rc-rc') {
+        // Split the semicircle into two halves heuristically
+        p.R1 = Rct * 0.6;
+        p.C1 = Cdl;
+        p.R2 = Rct * 0.4;
+        p.C2 = Cdl * 0.1;
+    }
+
+    if (modelKey === 'simple-rc') {
+        p.C = Cdl;
+    }
+
+    if (modelKey === 'cpe-randles') {
+        // CPE approximation: Q ≈ Cdl, alpha ≈ 0.85 (depressed semicircle)
+        p.Q = Cdl;
+        p.alpha = 0.85;
+    }
+
+    // ── Generate frequency range for simulation ──
+    let simFreqs;
+    if (freq && freq.length > 1) {
+        // Use a log-spaced range covering the experimental range
+        const fMin = Math.max(Math.min(...freq), 1e-4);
+        const fMax = Math.max(...freq);
+        const N = 200;
+        simFreqs = [];
+        for (let i = 0; i < N; i++) {
+            simFreqs.push(fMin * Math.pow(fMax / fMin, i / (N - 1)));
+        }
+    } else {
+        // Default: 0.001 Hz to 100 kHz
+        simFreqs = [];
+        for (let i = 0; i < 200; i++) {
+            simFreqs.push(0.001 * Math.pow(1e8, i / 199));
+        }
+    }
+
+    // ── Simulate ──
+    const sim = model.simulate(p, simFreqs);
+
+    // ── Goodness-of-fit (RMSE against experimental) ──
+    let sumSq = 0, count = 0;
+    if (freq && freq.length > 1) {
+        for (let i = 0; i < Zreal.length; i++) {
+            // Find nearest simulated frequency
+            const f_exp = freq[i];
+            let bestIdx = 0, bestDist = Infinity;
+            for (let j = 0; j < simFreqs.length; j++) {
+                const d = Math.abs(Math.log10(simFreqs[j]) - Math.log10(f_exp));
+                if (d < bestDist) { bestDist = d; bestIdx = j; }
+            }
+            const dr = Zreal[i] - sim.zReal[bestIdx];
+            const di = Zimag[i] - sim.zImag[bestIdx];
+            sumSq += dr * dr + di * di;
+            count++;
+        }
+    }
+    const rmse = count > 0 ? Math.sqrt(sumSq / count) : 0;
+    const chi2 = count > 0 ? sumSq / count : 0;
+
+    return {
+        modelKey,
+        modelTitle: model.title,
+        modelDesc: model.desc,
+        diagram: model.diagram,
+        params: p,
+        paramKeys: model.paramKeys,
+        simZreal: sim.zReal,
+        simZimag: sim.zImag,
+        rmse,
+        chi2
+    };
+}
+
+
+
+// ==================== eis-lab.js ====================
+/* ════════════════════════════════════════════════════
+   EIS Lab — Advanced Impedance Analyzer Module
+   ════════════════════════════════════════════════════ */
+
+let eisCharts = {};
+let eisSelectedCircuit = 'randles';
+let eisSelectedShape = 'semicircle';
+let eisImportedConditions = [];
+
+// ── Condition overlay colors ──
+const COND_COLORS = [
+    { line: '#00d4aa', bg: 'rgba(0,212,170,0.12)' },
+    { line: '#0088ff', bg: 'rgba(0,136,255,0.12)' },
+    { line: '#ff6b35', bg: 'rgba(255,107,53,0.12)' },
+    { line: '#c77dff', bg: 'rgba(199,125,255,0.12)' },
+    { line: '#ffb347', bg: 'rgba(255,179,71,0.12)' },
+    { line: '#00ff9d', bg: 'rgba(0,255,157,0.12)' },
+];
+
+// ══════════════════ EIS MATH ══════════════════
+function computeEIS(params) {
+    const { Rs, Rct, Cdl, W, alpha, circuit, fmin, fmax } = params;
+    const N = 80;
+    const freqs = [];
+    for (let i = 0; i < N; i++) freqs.push(Math.pow(10, Math.log10(fmin) + i * (Math.log10(fmax) - Math.log10(fmin)) / (N - 1)));
+
+    return freqs.map(f => {
+        const w = 2 * Math.PI * f;
+        let Zre, Zim;
+
+        if (circuit === 'randles') {
+            // Rs + (Cdl || Rct)
+            const d = 1 + Math.pow(w * Rct * Cdl, 2);
+            Zre = Rs + Rct / d;
+            Zim = -w * Rct * Rct * Cdl / d;
+        } else if (circuit === 'randles_warburg') {
+            // Rs + (Cdl || (Rct + Zw))
+            const ZwRe = W / Math.sqrt(w), ZwIm = -W / Math.sqrt(w);
+            const ZfRe = Rct + ZwRe, ZfIm = ZwIm;
+            const YcRe = 0, YcIm = w * Cdl;
+            const YfRe = ZfRe / (ZfRe * ZfRe + ZfIm * ZfIm);
+            const YfIm = -ZfIm / (ZfRe * ZfRe + ZfIm * ZfIm);
+            const YtRe = YcRe + YfRe, YtIm = YcIm + YfIm;
+            const Yd = YtRe * YtRe + YtIm * YtIm;
+            Zre = Rs + YtRe / Yd;
+            Zim = -YtIm / Yd;
+        } else if (circuit === 'cpe') {
+            // Rs + (CPE || Rct)
+            const n = alpha;
+            const ZcpeRe = Math.cos(n * Math.PI / 2) / (Cdl * Math.pow(w, n));
+            const ZcpeIm = -Math.sin(n * Math.PI / 2) / (Cdl * Math.pow(w, n));
+            // Parallel: 1/Ztotal = 1/Zcpe + 1/Rct
+            const YcRe = ZcpeRe / (ZcpeRe * ZcpeRe + ZcpeIm * ZcpeIm);
+            const YcIm = -ZcpeIm / (ZcpeRe * ZcpeRe + ZcpeIm * ZcpeIm);
+            const YrRe = 1 / Rct, YrIm = 0;
+            const YtRe = YcRe + YrRe, YtIm = YcIm + YrIm;
+            const Yd = YtRe * YtRe + YtIm * YtIm;
+            Zre = Rs + YtRe / Yd;
+            Zim = -YtIm / Yd;
+        } else if (circuit === 'coating') {
+            // Rs + (Cc || (Rpo + (Cdl || Rct)))
+            const Cc = params.Cc || Cdl * 0.01;
+            const Rpo = params.Rpo || Rct * 0.1;
+            // Inner: Cdl || Rct
+            const di = 1 + (w * Rct * Cdl) ** 2;
+            const ZiRe = Rct / di;
+            const ZiIm = -(w * Rct * Rct * Cdl) / di;
+            // Rpo + inner
+            const ZfRe = Rpo + ZiRe, ZfIm = ZiIm;
+            // Cc admittance
+            const YccRe = 0, YccIm = w * Cc;
+            // Rpo+inner admittance
+            const Zfd = ZfRe * ZfRe + ZfIm * ZfIm;
+            const YfRe = ZfRe / Zfd, YfIm = -ZfIm / Zfd;
+            // Parallel total
+            const YtRe = YccRe + YfRe, YtIm = YccIm + YfIm;
+            const Yd = YtRe * YtRe + YtIm * YtIm;
+            Zre = Rs + YtRe / Yd;
+            Zim = -YtIm / Yd;
+        } else if (circuit === 'two_rc') {
+            // Rs + (R1||C1) + (R2||C2)
+            const R1 = Rct, C1 = Cdl;
+            const R2 = params.Rct2 || Rct * 0.3;
+            const C2 = params.Cdl2 || Cdl * 10;
+            const d1 = 1 + (w * R1 * C1) ** 2;
+            const d2 = 1 + (w * R2 * C2) ** 2;
+            Zre = Rs + R1 / d1 + R2 / d2;
+            Zim = -(w * R1 * R1 * C1 / d1 + w * R2 * R2 * C2 / d2);
+        } else if (circuit === 'transmission') {
+            // Finite-length transmission line: Z = sqrt(r/(jwc)) * coth(L*sqrt(r*jwc))
+            const r_l = params.Rpo || Rs * 2;    // distributed resistance per unit length
+            const c_l = params.Cdl2 || Cdl * 100; // distributed capacitance per unit length
+            const L = params.L || 1.0;
+            const gamma_re = -r_l * w * c_l; // (r * jw * c) = -r*w*c + j*0 ... wait
+            // gamma^2 = r * jwc => gamma = sqrt(r*jwc)
+            // jwc = j*w*c_l, so r*jwc has Re=0, Im=r_l*w*c_l
+            // sqrt(j*x) = sqrt(x/2)*(1+j)
+            const x = r_l * w * c_l;
+            const sqX = Math.sqrt(x / 2);
+            const gammaRe = sqX, gammaIm = sqX;
+            // Z0 = sqrt(r/(jwc)) = sqrt(r_l/(w*c_l)) * (1-j)/sqrt(2)
+            const Z0mag = Math.sqrt(r_l / (w * c_l));
+            const Z0Re = Z0mag / Math.sqrt(2), Z0Im = -Z0mag / Math.sqrt(2);
+            // coth(gamma*L) approximation for complex arg
+            const gLr = gammaRe * L, gLi = gammaIm * L;
+            const shRe = Math.sinh(gLr) * Math.cos(gLi), shIm = Math.cosh(gLr) * Math.sin(gLi);
+            const chRe = Math.cosh(gLr) * Math.cos(gLi), chIm = Math.sinh(gLr) * Math.sin(gLi);
+            // coth = cosh/sinh
+            const shD = shRe * shRe + shIm * shIm;
+            const cothRe = (chRe * shRe + chIm * shIm) / shD;
+            const cothIm = (chIm * shRe - chRe * shIm) / shD;
+            // Z = Z0 * coth
+            Zre = Rs + (Z0Re * cothRe - Z0Im * cothIm);
+            Zim = Z0Re * cothIm + Z0Im * cothRe;
+        } else {
+            const d = 1 + (w * Rct * Cdl) ** 2;
+            Zre = Rs + Rct / d;
+            Zim = -w * Rct * Rct * Cdl / d;
+        }
+
+        const Zmag = Math.sqrt(Zre * Zre + Zim * Zim);
+        const phase = Math.atan2(Zim, Zre) * 180 / Math.PI;
+        return { f, Zre, Zim: -Zim, ZimRaw: Zim, Zmag, phase, Yre: Zre / (Zmag * Zmag), Yim: Zim / (Zmag * Zmag) };
+    });
+}
+
+function deriveParams(inputs) {
+    const T = inputs.temperature + 273.15, R_gas = 8.314, F_c = 96485;
+    // Rs from electrolyte conductivity
+    const condMap = { kcl: 14.9, nacl: 12.6, h2so4: 42, naoh: 24, phosphate: 1.8, fe_redox: 13, custom: 10 };
+    const kappa = (condMap[inputs.electrolyte] || 10) * inputs.concentration;
+    const Rs = Math.max(1, 1 / (kappa * 0.01));
+    // Rct from Butler-Volmer: Rct = RT / (nF * i0)
+    // Use current as proxy for exchange current density
+    const i0 = Math.max(0.001, Math.abs(inputs.current));
+    const Rct = (R_gas * T) / (F_c * i0 * 0.001);
+    // Apply potential effect: higher overpotential reduces Rct
+    const eta = Math.abs(inputs.potential);
+    const potentialFactor = Math.exp(-eta * F_c / (2 * R_gas * T));
+    const RctEff = Math.max(10, Rct * potentialFactor);
+    // Cdl from material
+    const CdlMap = { pt: 20e-6, au: 35e-6, glassy_carbon: 15e-6, ito: 12e-6, stainless: 25e-6, carbon_paste: 50e-6 };
+    const Cdl = CdlMap[inputs.material] || 20e-6;
+    // Warburg coefficient
+    const D = 5e-6;
+    const Warb = R_gas * T / (F_c * F_c * Math.sqrt(2) * inputs.concentration * Math.sqrt(D));
+    return {
+        Rs, Rct: RctEff, Cdl, W: Warb, alpha: 0.85,
+        Cc: Cdl * 0.01, Rpo: RctEff * 0.1,
+        Rct2: Math.max(5, RctEff * 0.2), Cdl2: Cdl * 8, L: 1.0,
+        circuit: inputs.circuit, fmin: inputs.fmin, fmax: inputs.fmax
+    };
+}
+
+
+function computeMetrics(params) {
+    const Rs = params.Rs, Rct = params.Rct, Cdl = params.Cdl;
+    const i_corr = (26e-3 / Rct) * 1000;
+    const fc = 1 / (2 * Math.PI * Rct * Cdl);
+    return {
+        Rs: Rs.toFixed(1), Rct: (Rct / 1000).toFixed(2), Cdl: (Cdl * 1e6).toFixed(2),
+        fc: fc.toFixed(2), i_corr: i_corr.toFixed(3), ECSA: (Cdl / 20e-6).toFixed(2),
+        sigma: (1 / (Rs * 0.01)).toFixed(3), phase_min: '-45.0',
+        Z_total: ((Rs + Rct) / 1000).toFixed(2)
+    };
+}
+
+// ══════════════════ CHARTING ══════════════════
+const AX = (label) => ({
+    ticks: { color: '#5a7a99', font: { family: 'Space Mono', size: 10 }, maxTicksLimit: 6 },
+    grid: { color: '#1e2d40' }, border: { color: '#1e2d40' },
+    title: { display: !!label, text: label, color: '#5a7a99', font: { family: 'Space Mono', size: 10 } }
+});
+const CDEFS = {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 600 },
+    plugins: {
+        legend: { display: false }, tooltip: {
+            backgroundColor: '#161d29', borderColor: '#1e2d40', borderWidth: 1,
+            titleColor: '#8ab4cc', bodyColor: '#e0eaf5',
+            titleFont: { family: 'Space Mono', size: 10 }, bodyFont: { family: 'Space Mono', size: 11 }
+        }
+    }
+};
+const CDEFS_LEGEND = {
+    ...CDEFS, plugins: {
+        ...CDEFS.plugins, legend: {
+            display: true, position: 'top', labels: { color: '#8ab4cc', font: { family: 'Space Mono', size: 10 }, boxWidth: 12, padding: 10 }
+        }
+    }
+};
+
+function destroyEISCharts() { Object.values(eisCharts).forEach(c => { if (c) c.destroy(); }); eisCharts = {}; }
+
+function renderEISCharts(data) {
+    destroyEISCharts();
+    setTimeout(() => {
+        const nCtx = document.getElementById('eis-nyquistChart');
+        if (nCtx) eisCharts.nyquist = new Chart(nCtx.getContext('2d'), {
+            type: 'scatter', data: {
+                datasets: [{
+                    data: data.map(d => ({ x: d.Zre, y: d.Zim })),
+                    borderColor: '#00d4aa', backgroundColor: 'rgba(0,212,170,0.08)', showLine: true, fill: false,
+                    tension: 0.4, pointRadius: 3, pointBackgroundColor: '#00d4aa', borderWidth: 2
+                }]
+            },
+            options: { ...CDEFS, scales: { x: { ...AX("Z' (Ω)"), min: 0 }, y: { ...AX("-Z'' (Ω)"), min: 0 } } }
+        });
+        const aCtx = document.getElementById('eis-admittanceChart');
+        if (aCtx) eisCharts.admittance = new Chart(aCtx.getContext('2d'), {
+            type: 'scatter', data: {
+                datasets: [{
+                    data: data.map(d => ({ x: d.Yre * 1000, y: -d.Yim * 1000 })),
+                    borderColor: '#0088ff', backgroundColor: 'rgba(0,136,255,0.08)', showLine: true, fill: false,
+                    tension: 0.4, pointRadius: 2, borderWidth: 2, pointBackgroundColor: '#0088ff'
+                }]
+            },
+            options: { ...CDEFS, scales: { x: AX("Y' (mS)"), y: AX("Y'' (mS)") } }
+        });
+        const bCtx = document.getElementById('eis-bodeMagChart');
+        if (bCtx) eisCharts.bodeMag = new Chart(bCtx.getContext('2d'), {
+            type: 'line', data: {
+                labels: data.map(d => d.f.toExponential(1)),
+                datasets: [{
+                    data: data.map(d => Math.log10(d.Zmag)), borderColor: '#ff6b35',
+                    backgroundColor: 'rgba(255,107,53,0.08)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2
+                }]
+            },
+            options: { ...CDEFS, scales: { x: { ...AX('Freq (Hz)'), ticks: { maxTicksLimit: 8, color: '#5a7a99', font: { family: 'Space Mono', size: 9 }, maxRotation: 45 } }, y: AX('log|Z| (Ω)') } }
+        });
+        const pCtx = document.getElementById('eis-bodePhaseChart');
+        if (pCtx) eisCharts.bodePhase = new Chart(pCtx.getContext('2d'), {
+            type: 'line', data: {
+                labels: data.map(d => d.f.toExponential(1)),
+                datasets: [{
+                    data: data.map(d => -d.phase), borderColor: '#c77dff',
+                    backgroundColor: 'rgba(199,125,255,0.08)', fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2
+                }]
+            },
+            options: { ...CDEFS, scales: { x: { ...AX('Freq (Hz)'), ticks: { maxTicksLimit: 8, color: '#5a7a99', font: { family: 'Space Mono', size: 9 }, maxRotation: 45 } }, y: AX('-Phase (°)') } }
+        });
+    }, 60);
+}
+
+// ══════════════════ CIRCUIT SVGs ══════════════════
+const CIRCUIT_SVGS = {
+    randles: `<svg viewBox="0 0 400 100" width="100%" height="80"><line x1="10" y1="50" x2="60" y2="50" stroke="#00d4aa" stroke-width="1.5"/><rect x="60" y="42" width="40" height="16" fill="none" stroke="#0088ff" stroke-width="1.5" rx="2"/><text x="80" y="55" text-anchor="middle" fill="#0088ff" font-size="10" font-family="Space Mono">Rs</text><line x1="100" y1="50" x2="130" y2="50" stroke="#00d4aa" stroke-width="1.5"/><line x1="130" y1="50" x2="130" y2="25" stroke="#00d4aa" stroke-width="1.5"/><line x1="130" y1="50" x2="130" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="130" y1="25" x2="250" y2="25" stroke="#00d4aa" stroke-width="1.5"/><line x1="190" y1="15" x2="190" y2="23" stroke="#ff6b35" stroke-width="2"/><line x1="210" y1="15" x2="210" y2="23" stroke="#ff6b35" stroke-width="2"/><text x="200" y="12" text-anchor="middle" fill="#ff6b35" font-size="9" font-family="Space Mono">Cdl</text><line x1="130" y1="75" x2="250" y2="75" stroke="#00d4aa" stroke-width="1.5"/><rect x="165" y="67" width="40" height="16" fill="none" stroke="#c77dff" stroke-width="1.5" rx="2"/><text x="185" y="80" text-anchor="middle" fill="#c77dff" font-size="10" font-family="Space Mono">Rct</text><line x1="250" y1="25" x2="250" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="250" y1="50" x2="390" y2="50" stroke="#00d4aa" stroke-width="1.5"/></svg>`,
+    randles_warburg: `<svg viewBox="0 0 400 100" width="100%" height="80"><line x1="10" y1="50" x2="50" y2="50" stroke="#00d4aa" stroke-width="1.5"/><rect x="50" y="42" width="30" height="16" fill="none" stroke="#0088ff" stroke-width="1.5" rx="2"/><text x="65" y="54" text-anchor="middle" fill="#0088ff" font-size="9" font-family="Space Mono">Rs</text><line x1="80" y1="50" x2="100" y2="50" stroke="#00d4aa" stroke-width="1.5"/><line x1="100" y1="50" x2="100" y2="25" stroke="#00d4aa" stroke-width="1.5"/><line x1="100" y1="50" x2="100" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="100" y1="25" x2="260" y2="25" stroke="#00d4aa" stroke-width="1.5"/><text x="180" y="12" text-anchor="middle" fill="#ff6b35" font-size="9" font-family="Space Mono">Cdl</text><line x1="100" y1="75" x2="260" y2="75" stroke="#00d4aa" stroke-width="1.5"/><rect x="120" y="67" width="30" height="14" fill="none" stroke="#c77dff" stroke-width="1.5" rx="2"/><text x="135" y="78" text-anchor="middle" fill="#c77dff" font-size="9" font-family="Space Mono">Rct</text><polyline points="160,75 168,68 176,75 184,68 192,75 200,68 208,75" fill="none" stroke="#ffb347" stroke-width="1.5"/><text x="184" y="92" text-anchor="middle" fill="#ffb347" font-size="9" font-family="Space Mono">Zw</text><line x1="260" y1="25" x2="260" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="260" y1="50" x2="390" y2="50" stroke="#00d4aa" stroke-width="1.5"/></svg>`,
+    cpe: `<svg viewBox="0 0 400 100" width="100%" height="80"><line x1="10" y1="50" x2="60" y2="50" stroke="#00d4aa" stroke-width="1.5"/><rect x="60" y="42" width="35" height="16" fill="none" stroke="#0088ff" stroke-width="1.5" rx="2"/><text x="77" y="54" text-anchor="middle" fill="#0088ff" font-size="9" font-family="Space Mono">Rs</text><line x1="95" y1="50" x2="120" y2="50" stroke="#00d4aa" stroke-width="1.5"/><line x1="120" y1="50" x2="120" y2="25" stroke="#00d4aa" stroke-width="1.5"/><line x1="120" y1="50" x2="120" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="120" y1="25" x2="260" y2="25" stroke="#00d4aa" stroke-width="1.5"/><rect x="170" y="18" width="35" height="14" fill="none" stroke="#ff6b35" stroke-width="1.5" rx="2"/><text x="187" y="29" text-anchor="middle" fill="#ff6b35" font-size="9" font-family="Space Mono">CPE</text><line x1="120" y1="75" x2="260" y2="75" stroke="#00d4aa" stroke-width="1.5"/><rect x="160" y="67" width="40" height="16" fill="none" stroke="#c77dff" stroke-width="1.5" rx="2"/><text x="180" y="79" text-anchor="middle" fill="#c77dff" font-size="9" font-family="Space Mono">Rct</text><line x1="260" y1="25" x2="260" y2="75" stroke="#00d4aa" stroke-width="1.5"/><line x1="260" y1="50" x2="390" y2="50" stroke="#00d4aa" stroke-width="1.5"/><text x="200" y="100" text-anchor="middle" fill="#8ab4cc" font-size="9" font-family="Space Mono">α=0.85</text></svg>`,
+    coating: `<svg viewBox="0 0 400 100" width="100%" height="80"><text x="200" y="40" text-anchor="middle" fill="#8ab4cc" font-size="11" font-family="Space Mono">Coating Model</text><text x="200" y="58" text-anchor="middle" fill="#5a7a99" font-size="10" font-family="Space Mono">Rs+(Cc‖(Rpo+(Cdl‖Rct)))</text></svg>`,
+    two_rc: `<svg viewBox="0 0 400 100" width="100%" height="80"><text x="200" y="40" text-anchor="middle" fill="#8ab4cc" font-size="11" font-family="Space Mono">Two Time Constants</text><text x="200" y="58" text-anchor="middle" fill="#5a7a99" font-size="10" font-family="Space Mono">Rs + (R1‖C1) + (R2‖C2)</text></svg>`,
+    transmission: `<svg viewBox="0 0 400 90" width="100%" height="70"><text x="200" y="40" text-anchor="middle" fill="#8ab4cc" font-size="11" font-family="Space Mono">Transmission Line</text><text x="200" y="58" text-anchor="middle" fill="#5a7a99" font-size="10" font-family="Space Mono">Porous Electrode / Supercap</text></svg>`
+};
+
+// ══════════════════ RESULTS RENDERING ══════════════════
+function renderKPIs(metrics) {
+    const kpis = [
+        { label: 'Solution Resistance', value: metrics.Rs, unit: 'Ω' },
+        { label: 'Charge Transfer Res.', value: metrics.Rct, unit: 'kΩ' },
+        { label: 'Double Layer Cap.', value: metrics.Cdl, unit: 'μF/cm²' },
+        { label: 'Corrosion Current', value: metrics.i_corr, unit: 'μA/cm²' },
+        { label: 'ECSA Factor', value: metrics.ECSA, unit: '×' },
+        { label: 'Char. Frequency', value: metrics.fc, unit: 'Hz' },
+        { label: 'Min Phase Angle', value: metrics.phase_min, unit: '°' },
+        { label: '|Z| Total (LF)', value: metrics.Z_total, unit: 'kΩ' },
+    ];
+    const el = document.getElementById('eis-kpiCards');
+    if (!el) return;
+    el.innerHTML = kpis.map((k, i) => `
+    <div class="eis-result-card ${i < 2 ? 'highlight' : ''}">
+      <div class="eis-rc-label">${k.label.toUpperCase()}</div>
+      <div class="eis-rc-value">${k.value}</div>
+      <div class="eis-rc-unit">${k.unit}</div>
+    </div>`).join('');
+}
+
+function renderCircuitDiagram(circuit) {
+    const el = document.getElementById('eis-circuitDiagram');
+    if (el) el.innerHTML = CIRCUIT_SVGS[circuit] || CIRCUIT_SVGS.randles;
+}
+
+function renderParamsTable(params, metrics) {
+    const rows = [
+        ['Rs', parseFloat(metrics.Rs).toFixed(2), 'Ω', 'Solution Resistance'],
+        ['Rct', (params.Rct / 1000).toFixed(3), 'kΩ', 'Charge Transfer Resistance'],
+        ['Cdl', (params.Cdl * 1e6).toFixed(2), 'μF', 'Double-Layer Capacitance'],
+    ];
+    if (params.circuit === 'randles_warburg') rows.push(['σ(W)', params.W.toFixed(3), 'Ω·s⁻½', 'Warburg Coefficient']);
+    if (params.circuit === 'cpe') rows.push(['α', '0.85', '—', 'CPE Exponent']);
+    const el = document.getElementById('eis-circuitParams');
+    if (el) el.innerHTML = `<thead><tr><th>ELEMENT</th><th>VALUE</th><th>UNIT</th><th>DESCRIPTION</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td style="font-family:var(--eis-mono);color:var(--eis-accent)">${r[0]}</td><td class="val">${r[1]}</td><td style="color:var(--eis-muted);font-family:var(--eis-mono);font-size:10px">${r[2]}</td><td style="color:var(--eis-label);font-size:11px">${r[3]}</td></tr>`).join('')}</tbody>`;
+}
+
+function renderElectrochemTable(metrics, params) {
+    const corrRate = (parseFloat(metrics.i_corr) * 0.0033).toFixed(4);
+    const rows = [
+        ['Exchange Current Density', (parseFloat(metrics.i_corr) * 0.001).toFixed(4), 'mA/cm²', parseFloat(metrics.i_corr) < 5 ? 'pos' : 'neg'],
+        ['Corrosion Current', metrics.i_corr, 'μA/cm²', parseFloat(metrics.i_corr) < 10 ? 'pos' : 'neg'],
+        ['Corrosion Rate', corrRate, 'mm/year', parseFloat(corrRate) < 0.01 ? 'pos' : 'neg'],
+        ['Surface Resistance', (parseFloat(metrics.Rs) / 0.196).toFixed(2), 'Ω·cm²', 'pos'],
+        ['Electrolyte Conductivity', metrics.sigma, 'S/m', parseFloat(metrics.sigma) > 1 ? 'pos' : 'neg'],
+        ['ECSA Factor', metrics.ECSA, '×', parseFloat(metrics.ECSA) > 0.8 ? 'pos' : 'neg'],
+        ['Relaxation Time', (1 / (2 * Math.PI * parseFloat(metrics.fc))).toFixed(4), 's', 'pos'],
+    ];
+    const el = document.getElementById('eis-electrochemTable');
+    if (el) el.innerHTML = `<thead><tr><th>PROPERTY</th><th>VALUE</th><th>UNIT</th><th>EVAL</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td style="font-size:11px;color:var(--eis-label)">${r[0]}</td><td class="val">${r[1]}</td><td style="color:var(--eis-muted);font-family:var(--eis-mono);font-size:10px">${r[2]}</td><td><span class="eis-tag ${r[3]}">${r[3] === 'pos' ? '✓ GOOD' : '⚠ FLAG'}</span></td></tr>`).join('')}</tbody>`;
+}
+
+function renderAILocal(metrics, params, inputs) {
+    const el = document.getElementById('eis-aiResponse');
+    if (!el) return;
+    const circuit = params.circuit;
+    const Rs = parseFloat(metrics.Rs), Rct = parseFloat(metrics.Rct) * 1000, icorr = parseFloat(metrics.i_corr);
+    el.innerHTML = `
+    <strong class="eis-ai-title">Circuit Model Assessment:</strong><br>
+    The <span class="eis-ai-hl">${circuit}</span> model is ${eisSelectedShape === 'semicircle' && circuit === 'randles' ? 'well-suited' : 'potentially suitable'} for the observed ${eisSelectedShape} Nyquist shape.
+    ${circuit === 'randles' && eisSelectedShape === 'warburg_tail' ? '<br><em style="color:#ffb347">Consider switching to Randles+Warburg for better low-frequency fitting.</em>' : ''}
+    <br><br>
+    <strong class="eis-ai-title">Surface Condition:</strong><br>
+    Rs = <span class="eis-ai-hl">${metrics.Rs} Ω</span> indicates ${Rs < 50 ? 'low electrolyte resistance (good ionic conductivity)' : 'moderate electrolyte resistance'}.
+    Rct = <span class="eis-ai-hl">${metrics.Rct} kΩ</span> suggests ${parseFloat(metrics.Rct) > 1 ? 'significant charge transfer barrier — possibly passivated or insulating surface' : 'facile electron transfer kinetics — clean, active surface'}.
+    <br><br>
+    <strong class="eis-ai-title">Electroactive Ability:</strong><br>
+    ECSA factor of <span class="eis-ai-hl">${metrics.ECSA}×</span> ${parseFloat(metrics.ECSA) > 1.5 ? 'indicates enhanced surface area (porous or nanostructured)' : 'suggests a relatively smooth electrode surface'}.
+    Cdl = <span class="eis-ai-hl">${metrics.Cdl} μF/cm²</span>.
+    <br><br>
+    <strong class="eis-ai-title">Corrosion & Resistivity:</strong><br>
+    Corrosion current <span class="eis-ai-hl">${metrics.i_corr} μA/cm²</span> — ${icorr < 10 ? 'good corrosion resistance' : 'active corrosion process detected'}.
+    <br><br>
+    <strong class="eis-ai-title">Recommendations:</strong><br>
+    1. ${eisSelectedShape === 'semicircle' ? 'Verify with Kramers-Kronig transform for data consistency' : 'Consider multi-element fitting for complex shapes'}.<br>
+    2. Repeat at different DC bias to map potential-dependent Rct.<br>
+    3. ${parseFloat(metrics.ECSA) < 0.5 ? 'Surface cleaning or activation may improve ECSA' : 'Monitor long-term stability with repeated measurements'}.`;
+}
+
+// ══════════════════ MULTI-CONDITION CHARTS ══════════════════
+function renderMultiNyquist(conditions) {
+    destroyEISCharts();
+    setTimeout(() => {
+        const active = conditions.filter(c => c.active);
+        const nCtx = document.getElementById('eis-nyquistChart');
+        if (nCtx) eisCharts.nyquist = new Chart(nCtx.getContext('2d'), {
+            type: 'scatter',
+            data: {
+                datasets: active.map(c => ({
+                    label: c.name, data: c.data.map(d => ({ x: d.Zre, y: d.Zim })),
+                    borderColor: c.color.line, backgroundColor: c.color.bg, showLine: true, fill: false,
+                    tension: 0.35, pointRadius: 3, pointBackgroundColor: c.color.line, borderWidth: 2
+                }))
+            },
+            options: {
+                ...CDEFS_LEGEND, scales: { x: { ...AX("Z' (Ω)"), min: 0 }, y: { ...AX("-Z'' (Ω)"), min: 0 } },
+                plugins: {
+                    ...CDEFS_LEGEND.plugins, tooltip: {
+                        ...CDEFS.plugins.tooltip, callbacks: {
+                            label: ctx => `${ctx.dataset.label}: Z'=${ctx.parsed.x.toFixed(1)}Ω  -Z''=${ctx.parsed.y.toFixed(1)}Ω`
+                        }
+                    }
+                }
+            }
+        });
+        const aCtx = document.getElementById('eis-admittanceChart');
+        if (aCtx) eisCharts.admittance = new Chart(aCtx.getContext('2d'), {
+            type: 'scatter',
+            data: {
+                datasets: active.map(c => ({
+                    label: c.name, data: c.data.map(d => ({ x: d.Yre * 1000, y: d.Yim * 1000 })),
+                    borderColor: c.color.line, backgroundColor: c.color.bg, showLine: true, fill: false,
+                    tension: 0.35, pointRadius: 2, borderWidth: 2, pointBackgroundColor: c.color.line
+                }))
+            },
+            options: { ...CDEFS_LEGEND, scales: { x: AX("Y' (mS)"), y: AX("Y'' (mS)") } }
+        });
+        const bCtx = document.getElementById('eis-bodeMagChart');
+        if (bCtx) eisCharts.bodeMag = new Chart(bCtx.getContext('2d'), {
+            type: 'scatter',
+            data: {
+                datasets: active.map(c => ({
+                    label: c.name, data: c.data.map(d => ({ x: Math.log10(d.f), y: Math.log10(d.Zmag) })),
+                    borderColor: c.color.line, backgroundColor: c.color.bg, showLine: true, fill: false,
+                    tension: 0.35, pointRadius: 0, borderWidth: 2
+                }))
+            },
+            options: { ...CDEFS_LEGEND, scales: { x: AX('log(Freq) Hz'), y: AX('log|Z| (Ω)') } }
+        });
+        const pCtx = document.getElementById('eis-bodePhaseChart');
+        if (pCtx) eisCharts.bodePhase = new Chart(pCtx.getContext('2d'), {
+            type: 'scatter',
+            data: {
+                datasets: active.map(c => ({
+                    label: c.name, data: c.data.map(d => ({ x: Math.log10(d.f), y: -d.phase })),
+                    borderColor: c.color.line, backgroundColor: c.color.bg, showLine: true, fill: false,
+                    tension: 0.35, pointRadius: 0, borderWidth: 2
+                }))
+            },
+            options: { ...CDEFS_LEGEND, scales: { x: AX('log(Freq) Hz'), y: AX('-Phase (°)') } }
+        });
+    }, 60);
+}
+
+// ══════════════════ EXCEL IMPORT (MULTI-CONDITION) ══════════════════
+function handleEISFileUpload(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            parseEISWorkbook(wb, file.name);
+        } catch (err) {
+            const pe = document.getElementById('eis-parseError');
+            if (pe) { pe.textContent = '⚠ ' + err.message; pe.style.display = ''; }
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function parseEISWorkbook(wb, filename) {
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (!rows.length) return;
+
+    // Strategy: Row 0 has condition names (e.g. "EIS-COFs", "EIS-bare")
+    //           Row 1 has column headers (Zre, |Z|, Frequency)
+    //           Data starts from row 2
+    //           Groups of 3 columns, possibly separated by blank columns
+
+    // 1) Find the header row (with Zre/Freq keywords)
+    let hRow = -1;
+    for (let r = 0; r < Math.min(10, rows.length); r++) {
+        const row = (rows[r] || []).map(v => String(v || '').toLowerCase().trim());
+        const hasZre = row.some(v => v.includes('zre') || v === "z'" || v.includes("z'") || v.includes('real'));
+        const hasFreq = row.some(v => v.includes('freq') || v.includes('hz'));
+        if (hasZre && hasFreq) { hRow = r; break; }
+    }
+    if (hRow === -1) {
+        const pe = document.getElementById('eis-parseError');
+        if (pe) { pe.textContent = '⚠ Could not find headers (Zre, Frequency). Check format.'; pe.style.display = ''; }
+        return;
+    }
+
+    const nameRow = hRow > 0 ? (rows[hRow - 1] || []) : [];
+    const headerRow = (rows[hRow] || []).map(v => String(v || '').toLowerCase().trim());
+    const maxCol = headerRow.length;
+
+    // 2) Detect column groups: scan for 3-column blocks with Zre + |Z| + Freq
+    const groups = [];
+    let col = 0;
+    while (col < maxCol) {
+        const h = headerRow[col];
+        if (!h || h === 'null' || h === 'undefined') { col++; continue; }
+
+        // Try to match a 3-column group starting at col
+        const triplet = [];
+        for (let offset = 0; offset < 3 && col + offset < maxCol; offset++) {
+            triplet.push({ idx: col + offset, label: headerRow[col + offset] || '' });
+        }
+        if (triplet.length < 3) { col++; continue; }
+
+        const zrI = triplet.findIndex(t => t.label.includes('zre') || t.label.includes("z'") || t.label.includes('real'));
+        const fI = triplet.findIndex(t => t.label.includes('freq') || t.label.includes('hz'));
+        const zmI = triplet.findIndex(t => t.label.includes('|z|') || t.label.includes('zmag') || t.label.includes('z('));
+
+        if (zrI !== -1 && fI !== -1) {
+            // Found a valid group — get condition name from row above
+            let condName = '';
+            // Check nameRow for a non-empty string at any of these columns
+            for (let offset = 0; offset < 3; offset++) {
+                const v = nameRow[col + offset];
+                if (v && typeof v === 'string' && v.trim().length > 0) { condName = v.trim(); break; }
+            }
+            if (!condName) condName = `Condition ${groups.length + 1}`;
+
+            groups.push({
+                name: condName,
+                colZre: triplet[zrI].idx,
+                colZmag: zmI !== -1 ? triplet[zmI].idx : -1,
+                colFreq: triplet[fI].idx
+            });
+            col += 3;
+        } else {
+            col++;
+        }
+    }
+
+    if (groups.length === 0) {
+        const pe = document.getElementById('eis-parseError');
+        if (pe) { pe.textContent = '⚠ No valid Zre+Frequency column groups found.'; pe.style.display = ''; }
+        return;
+    }
+
+    // 3) Extract data for each group
+    eisImportedConditions = [];
+    for (let gi = 0; gi < groups.length; gi++) {
+        const g = groups[gi];
+        const dataArr = [];
+        for (let r = hRow + 1; r < rows.length; r++) {
+            const row = rows[r] || [];
+            const freq = parseFloat(row[g.colFreq]), zre = parseFloat(row[g.colZre]);
+            if (isNaN(freq) || isNaN(zre)) continue;
+            let Zmag = zre, Zim = 0;
+            if (g.colZmag !== -1) {
+                Zmag = parseFloat(row[g.colZmag]) || zre;
+                const sq = Zmag * Zmag - zre * zre;
+                Zim = sq > 0 ? Math.sqrt(sq) : 0;
+            }
+            const phase = Math.atan2(-Zim, zre) * 180 / Math.PI;
+            const Ymag2 = Zmag > 0 ? 1 / (Zmag * Zmag) : 0;
+            dataArr.push({ f: freq, Zre: zre, Zim, Zmag, phase, Yre: zre * Ymag2, Yim: Zim * Ymag2 });
+        }
+        dataArr.sort((a, b) => b.f - a.f);
+        if (dataArr.length >= 3) {
+            eisImportedConditions.push({
+                name: g.name, active: true,
+                color: COND_COLORS[gi % COND_COLORS.length],
+                data: dataArr
+            });
+        }
+    }
+
+    if (eisImportedConditions.length === 0) {
+        const pe = document.getElementById('eis-parseError');
+        if (pe) { pe.textContent = '⚠ Columns found but no valid data rows.'; pe.style.display = ''; }
+        return;
+    }
+
+    // 4) Update UI
+    const totalPts = eisImportedConditions.reduce((s, c) => s + c.data.length, 0);
+    document.getElementById('eis-parseError').style.display = 'none';
+    const fi = document.getElementById('eis-fileInfoRow');
+    if (fi) {
+        fi.style.display = 'flex';
+        document.getElementById('eis-fileName').textContent = filename;
+        document.getElementById('eis-fileMeta').textContent = `${eisImportedConditions.length} conditions · ${totalPts} points`;
+    }
+    // Show condition section
+    const cs = document.getElementById('eis-conditionSection');
+    if (cs) cs.style.display = '';
+    renderConditionPills();
+}
+
+function renderConditionPills() {
+    const bar = document.getElementById('eis-conditionBar');
+    if (!bar) return;
+    bar.innerHTML = eisImportedConditions.map((c, i) => `
+      <div class="eis-cond-pill ${c.active ? 'active' : ''}" data-idx="${i}"
+           style="border-color:${c.active ? c.color.line : 'var(--eis-border)'}; color:${c.active ? c.color.line : 'var(--eis-muted)'}">
+        <span style="width:8px;height:8px;border-radius:50%;background:${c.color.line};display:inline-block"></span>
+        ${c.name} <span style="font-size:9px;opacity:0.6">(${c.data.length}pts)</span>
+      </div>`).join('');
+    // Wire clicks
+    bar.querySelectorAll('.eis-cond-pill').forEach(p => p.onclick = () => {
+        const idx = parseInt(p.dataset.idx);
+        eisImportedConditions[idx].active = !eisImportedConditions[idx].active;
+        renderConditionPills();
+        // If results visible, refresh charts
+        if (document.getElementById('eis-resultsSection')?.style.display !== 'none') {
+            renderMultiNyquist(eisImportedConditions);
+        }
+    });
+}
+
+function applyImportedData() {
+    if (!eisImportedConditions.length) return;
+    // Show results section
+    const ph = document.getElementById('eis-placeholder'); if (ph) ph.style.display = 'none';
+    const rs = document.getElementById('eis-resultsSection'); if (rs) rs.style.display = 'flex';
+    document.getElementById('eis-circuitTag').textContent = 'IMPORTED DATA';
+
+    // Render multi-condition charts
+    renderMultiNyquist(eisImportedConditions);
+
+    // Compute metrics for first active condition
+    const firstActive = eisImportedConditions.find(c => c.active);
+    if (firstActive) {
+        const sorted = [...firstActive.data].sort((a, b) => b.f - a.f);
+        const highF = sorted[0], lowF = sorted[sorted.length - 1];
+        const Rs = highF.Zre;
+        const Rct = Math.max(1, lowF.Zre - highF.Zre);
+        const fchar = sorted.reduce((best, d) => d.Zim > best.Zim ? d : best, sorted[0]);
+        const Cdl = fchar.f > 0 ? 1 / (2 * Math.PI * fchar.f * Rct) : 20e-6;
+        const params = { Rs, Rct, Cdl, W: Rct * 0.1, alpha: 0.85, circuit: eisSelectedCircuit, fmin: lowF.f, fmax: highF.f };
+        const metrics = computeMetrics(params);
+        renderKPIs(metrics);
+        renderCircuitDiagram(eisSelectedCircuit);
+        renderParamsTable(params, metrics);
+        renderElectrochemTable(metrics, params);
+
+        // AI summary with per-condition comparison
+        const aiEl = document.getElementById('eis-aiResponse');
+        if (aiEl) {
+            let initialSummary = `<strong class="eis-ai-title">Imported Data — ${eisImportedConditions.length} Conditions Detected:</strong><br><br>` +
+                eisImportedConditions.map(c => {
+                    const s = [...c.data].sort((a, b) => b.f - a.f);
+                    const cRs = s[0].Zre.toFixed(1);
+                    const cRct = (Math.max(1, s[s.length - 1].Zre - s[0].Zre) / 1000).toFixed(3);
+                    const maxZim = Math.max(...c.data.map(d => d.Zim)).toFixed(1);
+                    return `<span style="color:${c.color.line};font-weight:600">${c.name}</span>: ` +
+                        `Rs=<span class="eis-ai-hl">${cRs} Ω</span>, ` +
+                        `Rct=<span class="eis-ai-hl">${cRct} kΩ</span>, ` +
+                        `max(-Z'')=<span class="eis-ai-hl">${maxZim} Ω</span>`;
+                }).join('<br>') +
+                `<br><br><strong class="eis-ai-title">Comparison:</strong><br>` +
+                (eisImportedConditions.length >= 2 ? (() => {
+                    const c1 = eisImportedConditions[0], c2 = eisImportedConditions[1];
+                    const r1 = Math.max(1, c1.data[c1.data.length - 1].Zre - c1.data[0].Zre);
+                    const r2 = Math.max(1, c2.data[c2.data.length - 1].Zre - c2.data[0].Zre);
+                    const lower = r1 < r2 ? c1.name : c2.name;
+                    return `<span class="eis-ai-hl">${lower}</span> shows lower charge transfer resistance, indicating better electrochemical activity.`;
+                })() : 'Single condition loaded — add more conditions for comparison.');
+
+            initialSummary += `<br><br><span style="font-size:11px;color:var(--eis-muted);">Running ML Model 1 on <strong>${firstActive.name}</strong>...</span>`;
+            aiEl.innerHTML = initialSummary;
+
+            (async () => {
+                try {
+                    const payload = {
+                        spectrum_id: firstActive.name,
+                        points: sorted.map(d => ({ freq: d.f, Zre: d.Zre, Zim: -d.Zim })),
+                        run_kk_first: true
+                    };
+
+                    const anomalyRes = await fetch('http://localhost:8001/api/anomaly/detect', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!anomalyRes.ok) throw new Error("API not strictly reachable");
+                    const resData = await anomalyRes.json();
+
+                    let m1Html = `<br><br><strong class="eis-ai-title">M1 · Anomaly Detection (${firstActive.name}):</strong><br>`;
+
+                    if (resData.kk_valid === true) {
+                        m1Html += `<span class="eis-kpi-badge" style="background:rgba(0,255,157,0.15);color:#00ff9d;border:1px solid #00ff9d;padding:2px 6px;">KK PASS</span> Residual: ${(resData.kk_residual * 100).toFixed(2)}%<br>`;
+                    } else if (resData.kk_valid === false) {
+                        m1Html += `<span class="eis-kpi-badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border:1px solid #ff6b35;padding:2px 6px;">KK FAIL</span> Residual: ${(resData.kk_residual * 100).toFixed(2)}%<br>`;
+                    }
+
+                    if (resData.is_anomaly) {
+                        m1Html += `<br><span class="eis-kpi-badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border:1px solid #ff6b35;padding:2px 6px;">ANOMALY</span> Score: ${resData.score.toFixed(3)} (Threshold: ${resData.threshold.toFixed(2)})<br>`;
+                        m1Html += `<span style="font-size:11px;color:#ff6b35;">${resData.message}</span>`;
+                    } else {
+                        m1Html += `<br><span class="eis-kpi-badge" style="background:rgba(0,255,157,0.15);color:#00ff9d;border:1px solid #00ff9d;padding:2px 6px;">HEALTHY</span> Score: ${resData.score.toFixed(3)}<br>`;
+                        m1Html += `<span style="font-size:11px;color:var(--eis-muted);">${resData.message}</span>`;
+                    }
+
+                    aiEl.innerHTML = initialSummary.replace(`<br><br><span style="font-size:11px;color:var(--eis-muted);">Running ML Model 1 on <strong>${firstActive.name}</strong>...</span>`, '') + m1Html;
+
+                } catch (e) {
+                    console.warn("M1 Backend unavailable:", e);
+                    aiEl.innerHTML = initialSummary.replace(`Running ML Model 1 on <strong>${firstActive.name}</strong>...`, '<span style="color:#ff6b35">M1 Backend offline. Run <code>python ml_pipeline/app.py</code></span>');
+                }
+            })();
+        }
+    }
+}
+
+// ══════════════════ RUN ANALYSIS ══════════════════
+function runEISAnalysis() {
+    const inputs = {
+        potential: parseFloat(document.getElementById('eis-potential')?.value || 0.2),
+        current: parseFloat(document.getElementById('eis-current')?.value || 5.2),
+        fmin: parseFloat(document.getElementById('eis-fmin')?.value || 0.01),
+        fmax: parseFloat(document.getElementById('eis-fmax')?.value || 100000),
+        material: document.getElementById('eis-material')?.value || 'pt',
+        electrolyte: document.getElementById('eis-electrolyte')?.value || 'kcl',
+        concentration: parseFloat(document.getElementById('eis-concentration')?.value || 0.1),
+        temperature: parseFloat(document.getElementById('eis-temperature')?.value || 25),
+        circuit: eisSelectedCircuit,
+    };
+    const params = deriveParams(inputs);
+    const data = computeEIS(params);
+    const metrics = computeMetrics(params);
+
+    // Show results
+    const ph = document.getElementById('eis-placeholder'); if (ph) ph.style.display = 'none';
+    const rs = document.getElementById('eis-resultsSection'); if (rs) rs.style.display = 'flex';
+    document.getElementById('eis-circuitTag').textContent = eisSelectedCircuit.toUpperCase();
+
+    renderKPIs(metrics);
+    renderCircuitDiagram(params.circuit);
+    renderParamsTable(params, metrics);
+    renderElectrochemTable(metrics, params);
+    renderEISCharts(data);
+
+    // AI Interpretation + Model 1 (Autoencoder)
+    const aiEl = document.getElementById('eis-aiResponse');
+    if (aiEl) {
+        // Initial Local Summary based on derived parameters
+        const isSemicircle = ['randles', 'randles_warburg', 'coating', 'two_rc'].includes(params.circuit);
+        let summary = `<strong class="eis-ai-title">Local Assessment:</strong><br>`;
+        summary += `The <strong>${params.circuit}</strong> model is ${isSemicircle ? 'suitable for semicircle shapes' : 'suitable for this Nyquist profile'}.<br>`;
+        summary += `Rs = <span class="eis-ai-hl">${metrics.Rs} Ω</span> indicates ${metrics.Rs > 50 ? 'high' : 'moderate'} solution resistance. `;
+        summary += `Rct = <span class="eis-ai-hl">${metrics.Rct} kΩ</span> suggests ${metrics.Rct < 0.1 ? 'facile kinetics' : 'sluggish kinetics'}.<br>`;
+        summary += `<br><span style="font-size:11px;color:var(--eis-muted);">Running ML Model 1 (Anomaly Detection & KK Test)...</span>`;
+        aiEl.innerHTML = summary;
+
+        // Async Data API call to FastAPI backend
+        (async () => {
+            try {
+                const payload = {
+                    spectrum_id: `simulated_${params.circuit}`,
+                    points: data.map(d => ({ freq: d.f, Zre: d.Zre, Zim: -d.Zim })), // Note: Backend Zim expects raw imaginary component (typically negative for capacitive), so if d.Zim is already positive (-Z''), we send -d.Zim
+                    run_kk_first: true
+                };
+
+                const anomalyRes = await fetch('http://localhost:8001/api/anomaly/detect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!anomalyRes.ok) throw new Error("API not strictly reachable");
+                const resData = await anomalyRes.json();
+
+                // Construct M1 response block
+                let m1Html = `<br><br><strong class="eis-ai-title">M1 · Anomaly Detection:</strong><br>`;
+
+                // KK Test Result
+                if (resData.kk_valid === true) {
+                    m1Html += `<span class="eis-kpi-badge" style="background:rgba(0,255,157,0.15);color:#00ff9d;border:1px solid #00ff9d;padding:2px 6px;">KK PASS</span> Residual: ${(resData.kk_residual * 100).toFixed(2)}%<br>`;
+                } else if (resData.kk_valid === false) {
+                    m1Html += `<span class="eis-kpi-badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border:1px solid #ff6b35;padding:2px 6px;">KK FAIL</span> Residual: ${(resData.kk_residual * 100).toFixed(2)}%<br>`;
+                }
+
+                // Anomaly Result
+                if (resData.is_anomaly) {
+                    m1Html += `<br><span class="eis-kpi-badge" style="background:rgba(255,107,53,0.15);color:#ff6b35;border:1px solid #ff6b35;padding:2px 6px;">ANOMALY</span> Score: ${resData.score.toFixed(3)} (Threshold: ${resData.threshold.toFixed(2)})<br>`;
+                    m1Html += `<span style="font-size:11px;color:#ff6b35;">${resData.message}</span>`;
+                } else {
+                    m1Html += `<br><span class="eis-kpi-badge" style="background:rgba(0,255,157,0.15);color:#00ff9d;border:1px solid #00ff9d;padding:2px 6px;">HEALTHY</span> Score: ${resData.score.toFixed(3)}<br>`;
+                    m1Html += `<span style="font-size:11px;color:var(--eis-muted);">${resData.message}</span>`;
+                }
+
+                aiEl.innerHTML = summary.replace('<br><span style="font-size:11px;color:var(--eis-muted);">Running ML Model 1 (Anomaly Detection & KK Test)...</span>', '') + m1Html;
+
+            } catch (e) {
+                console.warn("M1 Backend unavailable:", e);
+                aiEl.innerHTML = summary.replace('Running ML Model 1', '<span style="color:#ff6b35">M1 Backend offline. Run <code>python ml_pipeline/app.py</code></span>');
+            }
+        })();
+    }
+}
+// ══════════════════ MAIN RENDER ══════════════════
+function renderEISLab(container) {
+    container.innerHTML = buildEISLabHTML();
+    // Wire events
+    document.querySelectorAll('.eis-circuit-card').forEach(c => c.onclick = () => {
+        document.querySelectorAll('.eis-circuit-card').forEach(x => x.classList.remove('active'));
+        c.classList.add('active'); eisSelectedCircuit = c.dataset.circuit;
+    });
+    document.querySelectorAll('.eis-shape-btn').forEach(b => b.onclick = () => {
+        document.querySelectorAll('.eis-shape-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active'); eisSelectedShape = b.dataset.shape;
+    });
+    document.getElementById('eis-reference')?.addEventListener('change', function () {
+        const br = document.getElementById('eis-biasRow'); if (br) br.style.display = this.value === 'bias' ? '' : 'none';
+    });
+    const ampEl = document.getElementById('eis-amplitude');
+    if (ampEl) ampEl.oninput = () => { document.getElementById('eis-ampVal').textContent = ampEl.value + ' mV'; };
+    document.getElementById('eis-runBtn')?.addEventListener('click', runEISAnalysis);
+    document.getElementById('eis-resetBtn')?.addEventListener('click', () => {
+        destroyEISCharts(); const ph = document.getElementById('eis-placeholder'); if (ph) ph.style.display = '';
+        const rs = document.getElementById('eis-resultsSection'); if (rs) rs.style.display = 'none';
+    });
+    // File upload
+    const uz = document.getElementById('eis-uploadZone');
+    const fi = document.getElementById('eis-fileInput');
+    if (fi) fi.onchange = () => { if (fi.files[0]) handleEISFileUpload(fi.files[0]); };
+    if (uz) {
+        uz.ondragover = e => { e.preventDefault(); uz.classList.add('drag-over'); };
+        uz.ondragleave = () => uz.classList.remove('drag-over');
+        uz.ondrop = e => { e.preventDefault(); uz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleEISFileUpload(e.dataTransfer.files[0]); };
+    }
+    // Apply imported data button
+    document.getElementById('eis-applyImportBtn')?.addEventListener('click', applyImportedData);
+    // Plot tab switching
+    document.querySelectorAll('.eis-plot-tab').forEach(t => t.onclick = () => {
+        document.querySelectorAll('.eis-plot-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        const ny = document.getElementById('eis-nyquistTab'), bo = document.getElementById('eis-bodeTab');
+        if (t.dataset.tab === 'nyquist') { if (ny) ny.style.display = ''; if (bo) bo.style.display = 'none'; }
+        else { if (ny) ny.style.display = 'none'; if (bo) bo.style.display = ''; }
+    });
+}
+
+function destroyEISLab() { destroyEISCharts(); eisImportedConditions = []; }
+
+// ══════════════════ HTML TEMPLATE ══════════════════
+function buildEISLabHTML() {
+    return `
+<div class="eis-lab">
+  <div class="eis-grid">
+    <!-- LEFT PANEL -->
+    <div class="eis-left">
+      <div class="eis-panel">
+        <div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>ELECTRODE PARAMETERS</div></div>
+        <div class="eis-panel-body">
+          <div class="eis-section-label">Electrical Input</div>
+          <div class="eis-form-grid-2">
+            <div class="eis-form-row"><label>Potential (V)</label><input type="number" id="eis-potential" value="0.2" step="0.01"></div>
+            <div class="eis-form-row"><label>Current (mA)</label><input type="number" id="eis-current" value="5.2" step="0.1"></div>
+          </div>
+          <div class="eis-section-label">Frequency Range</div>
+          <div class="eis-form-grid-2">
+            <div class="eis-form-row"><label>F<sub>min</sub> (Hz)</label><input type="number" id="eis-fmin" value="0.01" step="0.001"></div>
+            <div class="eis-form-row"><label>F<sub>max</sub> (Hz)</label><input type="number" id="eis-fmax" value="100000" step="1000"></div>
+          </div>
+          <div class="eis-range-row"><label>Perturbation Amplitude <span id="eis-ampVal">10 mV</span></label><input type="range" id="eis-amplitude" min="1" max="50" value="10"></div>
+          <div class="eis-section-label">Electrode</div>
+          <div class="eis-form-row"><label>Reference</label><select id="eis-reference"><option value="ocp">OCP</option><option value="bias">Bias Potential</option><option value="she">SHE</option><option value="sce">SCE</option><option value="ag_agcl">Ag/AgCl</option></select></div>
+          <div class="eis-form-row" id="eis-biasRow" style="display:none"><label>Bias vs OCP (V)</label><input type="number" id="eis-biasVoltage" value="0.05" step="0.01"></div>
+          <div class="eis-form-row"><label>Material</label><select id="eis-material"><option value="pt">Platinum</option><option value="au">Gold</option><option value="glassy_carbon">Glassy Carbon</option><option value="ito">ITO</option><option value="stainless">Stainless Steel</option><option value="carbon_paste">Carbon Paste</option></select></div>
+          <div class="eis-form-row"><label>Area (cm²)</label><input type="number" id="eis-area" value="0.196" step="0.001"></div>
+          <div class="eis-section-label">Electrolyte</div>
+          <div class="eis-form-row"><label>Type</label><select id="eis-electrolyte"><option value="kcl">KCl</option><option value="nacl">NaCl</option><option value="h2so4">H₂SO₄</option><option value="naoh">NaOH</option><option value="phosphate">PBS</option><option value="fe_redox">Fe²⁺/Fe³⁺</option></select></div>
+          <div class="eis-form-grid-2">
+            <div class="eis-form-row"><label>Concentration (M)</label><input type="number" id="eis-concentration" value="0.1" step="0.01"></div>
+            <div class="eis-form-row"><label>Temperature (°C)</label><input type="number" id="eis-temperature" value="25" step="1"></div>
+          </div>
+        </div>
+      </div>
+      <div class="eis-panel">
+        <div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot" style="background:#0088ff;box-shadow:0 0 8px #0088ff"></span>IMPORT EXCEL</div></div>
+        <div class="eis-panel-body">
+          <div class="eis-upload-zone" id="eis-uploadZone"><input type="file" id="eis-fileInput" accept=".xlsx,.xls"><div style="font-size:24px">📂</div><div style="font-family:var(--eis-mono);font-size:11px;color:var(--eis-accent)">DROP EXCEL FILE</div><div style="font-size:10px;color:var(--eis-muted)">or click · .xlsx/.xls</div></div>
+          <div id="eis-parseError" style="display:none;margin-top:8px;padding:8px;background:rgba(255,107,53,0.08);border:1px solid rgba(255,107,53,0.3);border-radius:6px;font-size:11px;color:#ff6b35;font-family:var(--eis-mono)"></div>
+          <div id="eis-fileInfoRow" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(0,212,170,0.07);border:1px solid rgba(0,212,170,0.2);border-radius:8px"><span id="eis-fileName" style="font-family:var(--eis-mono);font-size:11px;color:var(--eis-accent)"></span> <span id="eis-fileMeta" style="font-size:10px;color:var(--eis-muted);margin-left:8px"></span></div>
+          <div id="eis-conditionSection" style="display:none;margin-top:10px">
+            <div class="eis-section-label">Conditions</div>
+            <div id="eis-conditionBar" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+            <button class="eis-btn eis-btn-primary" id="eis-applyImportBtn" style="width:100%">📊 APPLY TO ANALYSIS</button>
+          </div>
+        </div>
+      </div>
+      <div class="eis-panel">
+        <div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot" style="background:#c77dff;box-shadow:0 0 8px #c77dff"></span>CIRCUIT MODEL</div></div>
+        <div class="eis-panel-body">
+          <div class="eis-circuit-grid">
+            <div class="eis-circuit-card active" data-circuit="randles"><div class="eis-cname">Randles</div><div class="eis-cdesc">Rs+(Cdl‖Rct)</div></div>
+            <div class="eis-circuit-card" data-circuit="randles_warburg"><div class="eis-cname">Randles+W</div><div class="eis-cdesc">Rs+(Cdl‖(Rct+Zw))</div></div>
+            <div class="eis-circuit-card" data-circuit="cpe"><div class="eis-cname">CPE</div><div class="eis-cdesc">Rs+(CPE‖Rct)</div></div>
+            <div class="eis-circuit-card" data-circuit="coating"><div class="eis-cname">Coating</div><div class="eis-cdesc">Rs+(Cc‖(Rpo+…))</div></div>
+            <div class="eis-circuit-card" data-circuit="two_rc"><div class="eis-cname">Two RC</div><div class="eis-cdesc">Rs+RC1+RC2</div></div>
+            <div class="eis-circuit-card" data-circuit="transmission"><div class="eis-cname">Trans. Line</div><div class="eis-cdesc">Porous electrode</div></div>
+          </div>
+          <div class="eis-section-label">Nyquist Shape</div>
+          <div class="eis-shape-preview">
+            <div class="eis-shape-btn active" data-shape="semicircle"><svg viewBox="0 0 60 40" width="48" height="30"><path d="M5,35 Q30,2 55,35" stroke="#00d4aa" fill="none" stroke-width="2"/></svg><span>Semicircle</span></div>
+            <div class="eis-shape-btn" data-shape="depressed"><svg viewBox="0 0 60 40" width="48" height="30"><path d="M5,35 Q30,10 55,35" stroke="#0088ff" fill="none" stroke-width="2"/></svg><span>Depressed</span></div>
+            <div class="eis-shape-btn" data-shape="warburg_tail"><svg viewBox="0 0 60 40" width="48" height="30"><path d="M5,35 Q20,5 35,20 L55,5" stroke="#ff6b35" fill="none" stroke-width="2"/></svg><span>+Warburg</span></div>
+          </div>
+          <div class="eis-form-row"><label>Notes</label><textarea id="eis-notes" placeholder="Surface mods, coating, redox mediator..." style="min-height:50px"></textarea></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="eis-btn eis-btn-primary" id="eis-runBtn" style="flex:2">▶ ANALYZE EIS</button>
+            <button class="eis-btn eis-btn-secondary" id="eis-resetBtn" style="flex:1">RESET</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- RIGHT PANEL -->
+    <div class="eis-right">
+      <div class="eis-panel" id="eis-placeholder">
+        <div class="eis-panel-body" style="text-align:center;padding:60px 40px">
+          <div style="font-size:48px;margin-bottom:16px">⚡</div>
+          <div style="font-family:var(--eis-mono);font-size:14px;color:var(--eis-accent);letter-spacing:2px;margin-bottom:8px">EIS ANALYZER READY</div>
+          <div style="font-size:13px;color:var(--eis-muted);max-width:320px;margin:0 auto;line-height:1.6">Configure parameters, select a circuit model, and click <strong style="color:var(--eis-text)">ANALYZE EIS</strong> to generate impedance predictions.</div>
+        </div>
+      </div>
+      <div id="eis-resultsSection" style="display:none;flex-direction:column;gap:16px">
+        <!-- KPI -->
+        <div class="eis-panel"><div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>IMPEDANCE PROPERTIES</div><div id="eis-circuitTag" style="font-family:var(--eis-mono);font-size:10px;color:var(--eis-muted)">—</div></div><div class="eis-panel-body"><div class="eis-results-grid" id="eis-kpiCards"></div></div></div>
+        <!-- PLOTS -->
+        <div class="eis-panel"><div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>IMPEDANCE PLOTS</div><div style="display:flex;gap:4px"><div class="eis-plot-tab active" data-tab="nyquist">Nyquist</div><div class="eis-plot-tab" data-tab="bode">Bode</div></div></div><div class="eis-panel-body">
+          <div id="eis-nyquistTab"><div class="eis-charts-row"><div><div class="eis-chart-wrap"><canvas id="eis-nyquistChart"></canvas></div><div class="eis-chart-axis">Z' (Re) → Ω</div></div><div><div class="eis-chart-wrap"><canvas id="eis-admittanceChart"></canvas></div><div class="eis-chart-axis">Y' (Re) → S</div></div></div></div>
+          <div id="eis-bodeTab" style="display:none"><div class="eis-charts-row"><div><div class="eis-chart-wrap"><canvas id="eis-bodeMagChart"></canvas></div><div class="eis-chart-axis">Frequency (Hz)</div></div><div><div class="eis-chart-wrap"><canvas id="eis-bodePhaseChart"></canvas></div><div class="eis-chart-axis">Frequency (Hz)</div></div></div></div>
+        </div></div>
+        <!-- CIRCUIT + TABLE -->
+        <div class="eis-charts-row">
+          <div class="eis-panel"><div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>EQUIVALENT CIRCUIT</div></div><div class="eis-panel-body"><div id="eis-circuitDiagram" style="background:var(--eis-bg);border:1px solid var(--eis-border);border-radius:10px;padding:16px;text-align:center"></div><table class="eis-table" id="eis-circuitParams" style="margin-top:14px"></table></div></div>
+          <div class="eis-panel"><div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>ELECTROCHEMICAL ANALYSIS</div></div><div class="eis-panel-body"><table class="eis-table" id="eis-electrochemTable"></table></div></div>
+        </div>
+        <!-- AI -->
+        <div class="eis-panel"><div class="eis-panel-header"><div class="eis-panel-title"><span class="eis-dot"></span>AI INTERPRETATION</div><div style="font-family:var(--eis-mono);font-size:10px;color:var(--eis-muted)">LOCAL ANALYSIS</div></div><div class="eis-panel-body"><div id="eis-aiResponse" class="eis-ai-response" style="font-size:12px;line-height:1.7;color:var(--eis-text)"><em style="color:var(--eis-muted)">Run analysis to see AI interpretation…</em></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>`;
+}
+
+
+// ==================== app.js ====================
+/* ════════════════════════════════════════════════════
+   Main Application Entry Point
+   ════════════════════════════════════════════════════ */
+
+
+ // The state manager
+
+
+
+let eisLabActive = false;
+
+/* ── DOM Elements ────────────────────────────────── */
+const els = {
+  header: document.getElementById('app-header'),
+  sidebar: document.getElementById('app-sidebar'),
+  main: document.getElementById('app-main'),
+  eisLab: document.getElementById('eis-lab-panel'),
+  toast: document.getElementById('toast'),
+  sessionInput: document.getElementById('sessionFileInput'),
+  csvInput: document.getElementById('csvFileInput')
+};
+
+/* ── Initialize UI ───────────────────────────────── */
+function init() {
+  renderHeader();
+  renderSidebar();
+  renderMain();
+
+  // Wire global file inputs
+  els.sessionInput.addEventListener('change', handleSessionImport);
+  els.csvInput.addEventListener('change', handleCSVImport);
+
+  // Subscribe to store updates to trigger re-renders
+  store.subscribe(renderApp);
+
+  // Initial render
+  setTimeout(() => {
+    store.setType('cv'); // trigger initial
+  }, 50);
+}
+
+/* ── Render Header ───────────────────────────────── */
+function renderHeader() {
+  els.header.innerHTML = `
+    <div class="header-left">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">
+        <h1>ElectroChem Lab</h1>
+        <p>Reproducible Materials Analysis</p>
+      </div>
+      <span class="version-badge">v2.0-web</span>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-ghost btn-sm" id="btn-save-session">💾 Save Session</button>
+      <button class="btn btn-ghost btn-sm" id="btn-load-session">📂 Load Session</button>
+      <button class="btn btn-success btn-sm" id="btn-export-png">⬇ Export Plot</button>
+    </div>
+  `;
+
+  document.getElementById('btn-save-session').onclick = () => store.exportSession();
+  document.getElementById('btn-load-session').onclick = () => els.sessionInput.click();
+  document.getElementById('btn-export-png').onclick = exportPlot;
+}
+
+/* ── Render Sidebar ──────────────────────────────── */
+function renderSidebar() {
+  const state = store.getState();
+  const cfg = TYPE_CONFIG[state.type];
+
+  // Analysis Type Selection
+  let typesHtml = Object.entries(TYPE_CONFIG).map(([k, v]) => `
+    <button class="type-btn ${k === state.type ? 'active' : ''}" data-type="${k}">
+      <span class="type-dot" style="background:${getDotColor(k)}"></span>
+      <span class="type-name">${v.title}</span>
+      <span class="type-tag">${k.split('-')[0].toUpperCase()}</span>
+    </button>
+  `).join('');
+
+  // Electrode Parameters for current mode
+  let paramsHtml = '';
+  if (cfg.params && cfg.params.length > 0) {
+    paramsHtml = `
+      <div class="sb-section">
+        <div class="section-label">Electrode Parameters</div>
+        <div class="form-group" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          ${cfg.params.map(pKey => {
+      const p = PARAMS_DICT[pKey];
+      const val = state.params[pKey];
+      return `
+              <div class="form-item">
+                <label>${p.label} <span class="unit">${p.unit}</span></label>
+                <input type="number" class="param-input" data-key="${pKey}" value="${val}" step="any" />
+              </div>
+            `;
+    }).join('')}
+        </div>
+      </div>
+      <div class="sb-divider"></div>
+    `;
+  }
+
+  // Data Input
+  let dataHtml = `
+    <div class="sb-section">
+      <div class="section-label">Data Input</div>
+      <div class="form-group">
+        <input type="text" id="seriesNameInput" value="Series ${state.series.length + 1}" placeholder="Series Name" />
+        <div class="hint-box">${cfg.hint}</div>
+        <textarea id="dataRawInput" placeholder="Paste data here (X, Y per line)..."></textarea>
+        <div class="form-row">
+          <button class="btn btn-primary btn-md" id="btn-add-series" style="flex:2">＋ Add</button>
+          <button class="btn btn-ghost btn-md" id="btn-load-sample" style="flex:1">Demo</button>
+        </div>
+        <div class="drop-zone" id="drop-csv">
+          <div class="drop-icon">📂</div>
+          Import CSV/TXT/Excel File
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Series List
+  let seriesHtml = `
+    <div class="sb-section">
+      <div class="section-label">Active Series</div>
+      <div class="series-list">
+        ${state.series.length === 0 ? '<div class="empty-state">No data added</div>' :
+      state.series.map((s, i) => `
+            <div class="series-item ${s.visible ? '' : 'hidden-series'}" data-idx="${i}">
+              <span class="series-dot" style="background:${s.color}"></span>
+              <span class="series-name" title="${s.name}">${s.name}</span>
+              <span class="series-pts">${s.xs.length}pt</span>
+              <button class="series-del" data-idx="${i}">✕</button>
+            </div>
+          `).join('')}
+      </div>
+    </div>
+  `;
+
+  // Plot Toggles
+  let togglesHtml = `
+    <div class="sb-section">
+      <div class="section-label">Display Options</div>
+      <div class="form-group">
+        <div class="toggle-row">
+          <span>Show Grid</span>
+          <label class="toggle"><input type="checkbox" id="tog-grid" ${state.style.showGrid ? 'checked' : ''}><span class="tog-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Show Legend</span>
+          <label class="toggle"><input type="checkbox" id="tog-leg" ${state.style.showLegend ? 'checked' : ''}><span class="tog-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Smooth Lines</span>
+          <label class="toggle"><input type="checkbox" id="tog-smooth" ${state.style.smoothLines ? 'checked' : ''}><span class="tog-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Fill Under</span>
+          <label class="toggle"><input type="checkbox" id="tog-fill" ${state.style.fillCurve ? 'checked' : ''}><span class="tog-slider"></span></label>
+        </div>
+      </div>
+    </div>
+  `;
+
+  els.sidebar.innerHTML = `
+    <div class="sb-section">
+      <div class="section-label">Analysis Type</div>
+      <div class="type-list">
+        <button class="eis-lab-btn ${eisLabActive ? 'active' : ''}" id="btn-eis-lab">
+          <span style="font-size:14px">⚡</span>
+          <span style="flex:1;font-weight:600">EIS Lab</span>
+          <span style="font-size:9px;font-family:'JetBrains Mono',monospace;border:1px solid #00d4aa;border-radius:4px;padding:1px 5px;color:#00d4aa">NEW</span>
+        </button>
+        ${typesHtml}
+      </div>
+    </div>
+    <div class="sb-divider"></div>
+    ${paramsHtml}
+    ${dataHtml}
+    <div class="sb-divider"></div>
+    ${seriesHtml}
+    <div class="sb-divider"></div>
+    ${togglesHtml}
+    <div style="height:30px"></div>
+  `;
+
+  // --- EIS Lab toggle ---
+  document.getElementById('btn-eis-lab').onclick = () => {
+    eisLabActive = true;
+    els.main.style.display = 'none';
+    els.eisLab.style.display = '';
+    renderEISLab(els.eisLab);
+    // Deactivate type buttons
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-eis-lab').classList.add('active');
+  };
+
+  // --- Attach Handlers ---
+  document.querySelectorAll('.type-btn').forEach(b => {
+    b.onclick = () => {
+      if (eisLabActive) {
+        eisLabActive = false;
+        destroyEISLab();
+        els.eisLab.style.display = 'none';
+        els.main.style.display = '';
+      }
+      document.getElementById('btn-eis-lab').classList.remove('active');
+      store.setType(b.dataset.type);
+    };
+  });
+
+  document.querySelectorAll('.param-input').forEach(inp => {
+    inp.onchange = (e) => store.setParameter(e.target.dataset.key, e.target.value);
+  });
+
+  document.getElementById('btn-add-series').onclick = handleAddSeries;
+  document.getElementById('btn-load-sample').onclick = handleLoadSample;
+
+  const dropCSV = document.getElementById('drop-csv');
+  dropCSV.onclick = () => els.csvInput.click();
+  dropCSV.ondragover = (e) => { e.preventDefault(); dropCSV.classList.add('drag-over'); };
+  dropCSV.ondragleave = () => dropCSV.classList.remove('drag-over');
+  dropCSV.ondrop = (e) => {
+    e.preventDefault(); dropCSV.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) {
+      els.csvInput.files = e.dataTransfer.files;
+      handleCSVImport({ target: els.csvInput });
+    }
+  };
+
+  document.querySelectorAll('.series-item').forEach(el => {
+    el.onclick = (e) => {
+      if (e.target.classList.contains('series-del')) {
+        store.removeSeries(parseInt(e.target.dataset.idx, 10));
+      } else {
+        store.toggleSeries(parseInt(el.dataset.idx, 10));
+      }
+    };
+  });
+
+  ['tog-grid', 'tog-leg', 'tog-smooth', 'tog-fill'].forEach(id => {
+    const el = document.getElementById(id);
+    const key = {
+      'tog-grid': 'showGrid', 'tog-leg': 'showLegend',
+      'tog-smooth': 'smoothLines', 'tog-fill': 'fillCurve'
+    }[id];
+    el.onchange = () => store.setStyle(key, el.checked);
+  });
+}
+
+/* ── Render Main Panel ───────────────────────────── */
+function renderMain() {
+  const state = store.getState();
+  const cfg = TYPE_CONFIG[state.type];
+
+  // Circuit model selector (only shown for eis-nyquist)
+  const isNyquist = state.type === 'eis-nyquist';
+  const isEIS = isNyquist || state.type === 'eis-bode';
+  const mlBtnHtml = isEIS ? `
+    <button class="btn btn-ghost btn-sm" id="btn-ml-quick" style="color:#a78bfa; border-color:#a78bfa40;">⚡ KK+Anomaly</button>
+    <button class="btn btn-ghost btn-sm" id="btn-ml-full"  style="color:#a78bfa; border-color:#a78bfa40; margin-left:2px;">🤖 ML Analysis</button>
+  ` : '';
+  const circuitSelHtml = isNyquist ? `
+    <select id="circuit-model-sel" style="padding:4px 8px; font-size:11px; background:var(--bg-deep); border:1px solid var(--border); color:var(--text-primary); border-radius:6px; outline:none; cursor:pointer; margin-left:8px;">
+      ${Object.entries(CIRCUIT_MODELS).map(([k, v]) => `
+        <option value="${k}" ${k === state.circuitModel ? 'selected' : ''}>${v.title} — ${v.desc}</option>
+      `).join('')}
+    </select>
+    <button class="btn btn-ghost btn-sm" id="btn-fit-circuit" style="margin-left:4px; display:inline-flex; gap:4px; color:var(--orange);">
+      ⚡ Fit Circuit
+    </button>
+  ` : '';
+
+  els.main.innerHTML = `
+    <div class="plot-toolbar">
+      <div class="toolbar-left">
+        <div class="toolbar-title" id="t-title">${cfg.title}</div>
+        <div class="toolbar-sub" id="t-sub">${cfg.subtitle}</div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-ghost btn-sm" id="btn-zoom-reset">⟳ Zoom Reset</button>
+        <button class="btn btn-ghost btn-sm" id="btn-log-x">log X</button>
+        <button class="btn btn-ghost btn-sm" id="btn-log-y">log Y</button>
+        ${circuitSelHtml}
+        ${mlBtnHtml}
+        <button class="btn btn-purple btn-sm" id="btn-run-calc" style="margin-left:8px; display:inline-flex; gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
+          Calculate Properties
+        </button>
+      </div>
+    </div>
+    <div class="chart-container" id="chart-cont">
+      <div id="plotly-chart"></div>
+      <div class="stats-bar" id="statsBar"></div>
+      <div id="results-mount"></div>
+    </div>
+  `;
+
+  document.getElementById('btn-zoom-reset').onclick = () => Plotly.relayout('plotly-chart', { 'xaxis.autorange': true, 'yaxis.autorange': true });
+  document.getElementById('btn-log-x').onclick = () => store.setLogScale('X', !store.getState().logX);
+  document.getElementById('btn-log-y').onclick = () => store.setLogScale('Y', !store.getState().logY);
+  document.getElementById('btn-run-calc').onclick = executeCalculations;
+  if (isNyquist) {
+    document.getElementById('circuit-model-sel').onchange = (e) => store.setCircuitModel(e.target.value);
+    document.getElementById('btn-fit-circuit').onclick = executeCircuitFit;
+  }
+  if (isEIS) {
+    document.getElementById('btn-ml-quick').onclick = () => runQuickCheck(store.getState());
+    document.getElementById('btn-ml-full').onclick  = () => {
+      const st = store.getState();
+      const vis = st.series.filter(s => s.visible);
+      const calcRes = vis.length ? calculateProperties(st.type, vis[0], st.params) : null;
+      renderMLPanel(st);
+      runMLAnalysis(st, calcRes);
+    };
+  }
+
+  // Update log toggle buttons styling
+  document.getElementById('btn-log-x').style.background = state.logX ? 'var(--accent-dim)' : '';
+  document.getElementById('btn-log-y').style.background = state.logY ? 'var(--accent-dim)' : '';
+
+  drawPlotlyChart(state, cfg);
+  renderStatsBar(state);
+  renderResultsPanel(state, cfg);
+}
+
+/* ── Central Re-render ───────────────────────────── */
+function renderApp(snapshot) {
+  // Re-render components with fresh state
+  renderSidebar();
+  renderMain();
+}
+
+/* ── Plotly Drawing ──────────────────────────────── */
+function drawPlotlyChart(state, cfg) {
+  const { series, style, logX, logY } = state;
+  const vis = series.filter(s => s.visible);
+  const isBode = state.type === 'eis-bode';
+
+  const traces = [];
+
+  vis.forEach(s => {
+    traces.push({
+      x: s.xs, y: s.ys, name: s.name + (isBode ? ' |Z|' : ''),
+      mode: 'lines', type: 'scatter',
+      line: { color: s.color, width: 2.5, shape: style.smoothLines ? 'spline' : 'linear' },
+      fill: style.fillCurve ? 'tozeroy' : 'none',
+      fillcolor: hexToRgba(s.color, 0.08),
+      marker: { size: 6 }
+    });
+
+    // Bode phase extraction
+    if (isBode && s.zs && s.zs.length) {
+      traces.push({
+        x: s.xs, y: s.zs.map(v => -Math.abs(v)), name: s.name + ' Phase',
+        mode: 'lines', type: 'scatter', yaxis: 'y2',
+        line: { color: s.color, width: 2, dash: 'dot', shape: style.smoothLines ? 'spline' : 'linear' }
+      });
+    }
+  });
+
+  // Overlay simulated circuit fit trace (for Nyquist)
+  if (state.type === 'eis-nyquist' && state.circuitFit) {
+    const fit = state.circuitFit;
+    traces.push({
+      x: fit.simZreal, y: fit.simZimag,
+      name: `${fit.modelTitle} Fit`,
+      mode: 'lines', type: 'scatter',
+      line: { color: '#f59e0b', width: 3, dash: 'dash', shape: 'spline' },
+      marker: { size: 0 }
+    });
+  }
+
+  const axisStyle = (title, isLogArg) => ({
+    title: { text: title, font: { size: 13, color: '#7c93b0' } },
+    tickfont: { size: 11, color: '#5b6b80', family: 'JetBrains Mono' },
+    gridcolor: style.showGrid ? '#1c2840' : 'transparent',
+    zerolinecolor: style.zeroLines ? '#263c6a' : 'transparent',
+    zerolinewidth: 1.5,
+    linecolor: '#1c2840', linewidth: 1, type: isLogArg ? 'log' : 'linear',
+    ticks: 'outside', ticklen: 5, tickcolor: '#1c2840'
+  });
+
+  const layout = {
+    paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    font: { family: 'Inter, sans-serif', color: '#7c93b0' },
+    margin: { l: 65, r: isBode ? 65 : 25, t: 40, b: 50 },
+    xaxis: axisStyle(isBode ? (logX ? cfg.xLabel : cfg.xLabel + ' (log scale rec.)') : cfg.xLabel, isBode ? true : logX),
+    yaxis: axisStyle(cfg.yLabel, logY),
+    ...(isBode ? {
+      yaxis2: { ...axisStyle('Phase (°)', false), overlaying: 'y', side: 'right' }
+    } : {}),
+    legend: {
+      bgcolor: 'rgba(13,17,23,0.85)', bordercolor: '#1c2840', borderwidth: 1,
+      font: { size: 11 }, orientation: 'h', x: 0.02, y: 1.05
+    },
+    showlegend: style.showLegend,
+    hovermode: 'closest',
+    hoverlabel: { bgcolor: '#131921', bordercolor: '#263c6a', font: { family: 'JetBrains Mono', color: '#dde6f0', size: 12 } }
+  };
+
+  const config = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'] };
+
+  // Use react API rather than clean newPlot if div already has chart to maintain zoom etc
+  Plotly.react('plotly-chart', traces, layout, config);
+}
+
+/* ── Result & Calculations logic ─────────────────── */
+function executeCalculations() {
+  const state = store.getState();
+  const vis = state.series.filter(s => s.visible);
+  if (vis.length === 0) {
+    showToast('Add a data series first', 'error');
+    return;
+  }
+
+  const multi = [];
+  for (const s of vis) {
+    const res = calculateProperties(state.type, s, state.params);
+    if (res) multi.push({ seriesName: s.name, color: s.color, blocks: res });
+  }
+
+  if (multi.length > 0) {
+    store.setResults({ isMulti: multi.length > 1, data: multi });
+    showToast('Calculations complete', 'success');
+  } else {
+    showToast('Calculation failed for this data format', 'error');
+  }
+}
+
+function executeCircuitFit() {
+  const state = store.getState();
+  const vis = state.series.filter(s => s.visible);
+  if (vis.length === 0) {
+    showToast('Add a Nyquist data series first', 'error');
+    return;
+  }
+  const s = vis[0]; // fit to first visible series
+  const fit = fitCircuitToData(state.circuitModel, s.xs, s.ys, s.zs);
+  if (fit) {
+    store.setCircuitFit(fit);
+    showToast(`Circuit fitted: ${fit.modelTitle} (RMSE=${fit.rmse.toFixed(2)})`, 'success');
+  } else {
+    showToast('Circuit fitting failed', 'error');
+  }
+}
+
+function renderResultsPanel(state, cfg) {
+  const mount = document.getElementById('results-mount');
+  if (!state.results) {
+    mount.innerHTML = '';
+    return;
+  }
+
+  if (state.results.isMulti) {
+    renderMultiResults(state.results.data, cfg, state, mount);
+  } else {
+    renderSingleResult(state.results.data[0], cfg, state, mount);
+  }
+}
+
+function renderSingleResult(resData, cfg, state, mount) {
+  const { seriesName, blocks } = resData;
+
+  // Render a snapshot of parameters used
+  let paramsSnap = '';
+  if (cfg.params && cfg.params.length > 0) {
+    paramsSnap = `
+      <div class="params-snapshot" style="width:220px; flex-shrink:0;">
+        <div class="ps-title">Used Parameters</div>
+        ${cfg.params.map(k => `
+          <div class="ps-row">
+            <span class="ps-key">${PARAMS_DICT[k].label}</span>
+            <span class="ps-val">${state.params[k]} <span style="font-size:8px;color:#3d5270">${PARAMS_DICT[k].unit}</span></span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  const resHtml = blocks.map(b => `
+    <div class="result-section">
+      <div class="result-section-title">${b.title}</div>
+      <div class="results-grid">
+        ${b.results.map(r => `
+          <div class="result-card">
+            <div class="rc-header">
+              <div class="rc-icon" style="background:var(--${r.color}-dim); color:var(--${r.color})">✦</div>
+              <div>
+                <div class="rc-label">${r.label}</div>
+                <div class="rc-desc">${r.desc}</div>
+              </div>
+            </div>
+            <div style="margin-top:2px;">
+              <span class="rc-value" style="color:var(--${r.color})">${r.value}</span>
+              <span class="rc-unit">${r.unit}</span>
+            </div>
+            <div style="margin-top:auto; padding-top:6px;">
+              <span class="rc-formula">${r.formula}</span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  mount.innerHTML = `
+    <div class="results-panel">
+      <div class="results-header">
+        <div class="results-title">
+          <span style="font-size:18px">🧪</span> 
+          Properties: <span style="color:var(--accent-light)">${seriesName}</span>
+        </div>
+      </div>
+      <div class="results-body" style="display:flex; gap:20px; flex-direction:row; align-items:flex-start;">
+        <div style="flex:1; display:flex; flex-direction:column; gap:20px;">
+          ${resHtml}
+        </div>
+        ${paramsSnap}
+      </div>
+    </div>
+    ${renderCircuitFitPanel(state)}
+  `;
+}
+
+function renderCircuitFitPanel(state) {
+  const fit = state.circuitFit;
+  if (!fit) return '';
+
+  const paramRows = fit.paramKeys.map(k => {
+    const val = fit.params[k];
+    const display = (typeof val === 'number') ? (Math.abs(val) < 0.01 || Math.abs(val) > 1e4 ? val.toExponential(3) : val.toFixed(4)) : val;
+    return `
+      <div class="ps-row">
+        <span class="ps-key">${k}</span>
+        <span class="ps-val" style="color:var(--accent-light)">${display}</span>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="results-panel" style="margin-top:16px; border-color: var(--orange);">
+      <div class="results-header">
+        <div class="results-title">
+          <span style="font-size:18px">⚡</span>
+          Equivalent Circuit Fit: <span style="color:var(--orange)">${fit.modelTitle}</span>
+          <span style="font-size:11px; color:var(--text-muted); margin-left:8px;">${fit.modelDesc}</span>
+        </div>
+      </div>
+      <div class="results-body" style="display:flex; gap:20px; flex-direction:row; align-items:flex-start; flex-wrap:wrap;">
+        
+        <!-- Circuit Diagram -->
+        <div style="background:var(--bg-deep); border:1px solid var(--border); border-radius:8px; padding:16px 20px; min-width:280px; font-family:'JetBrains Mono', monospace; font-size:13px; color:var(--orange); white-space:pre; line-height:1.6;">
+          <div style="font-size:10px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-muted); margin-bottom:8px; font-family:Inter,sans-serif;">Circuit Diagram</div>
+          ${fit.diagram.split('\n').join('<br>')}
+        </div>
+
+        <!-- Fitted Parameters -->
+        <div class="params-snapshot" style="width:200px; flex-shrink:0;">
+          <div class="ps-title">Fitted Parameters</div>
+          ${paramRows}
+        </div>
+
+        <!-- Goodness of Fit -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="result-card" style="min-width:160px;">
+            <div class="rc-header">
+              <div class="rc-icon" style="background:var(--green-dim); color:var(--green)">✓</div>
+              <div>
+                <div class="rc-label">RMSE</div>
+                <div class="rc-desc">Root Mean Square Error</div>
+              </div>
+            </div>
+            <div style="margin-top:2px;">
+              <span class="rc-value" style="color:var(--green)">${fit.rmse.toFixed(3)}</span>
+              <span class="rc-unit">Ω</span>
+            </div>
+          </div>
+          <div class="result-card" style="min-width:160px;">
+            <div class="rc-header">
+              <div class="rc-icon" style="background:var(--purple-dim); color:var(--purple)">χ²</div>
+              <div>
+                <div class="rc-label">χ²</div>
+                <div class="rc-desc">Normalized Sum of Squares</div>
+              </div>
+            </div>
+            <div style="margin-top:2px;">
+              <span class="rc-value" style="color:var(--purple)">${fit.chi2.toFixed(3)}</span>
+              <span class="rc-unit">Ω²</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  `;
+}
+
+function renderMultiResults(data, cfg, state, mount) {
+  // Collect all properties across all series
+  const props = {};
+  data.forEach((d, i) => {
+    d.blocks.forEach(b => {
+      b.results.forEach(r => {
+        if (!props[r.label]) props[r.label] = { desc: r.desc, unit: r.unit, dataX: [], dataY: [], colors: [] };
+        props[r.label].dataX.push(d.seriesName || `Series ${i + 1}`);
+        props[r.label].dataY.push(r._raw);
+        props[r.label].colors.push(d.color);
+      });
+    });
+  });
+
+  const propKeys = Object.keys(props);
+
+  // HTML structure
+  let tableHeaders = `<th style="text-align:left;">Series</th>` + propKeys.map(k => `<th>${k} <br><span style="font-size:9px;color:var(--text-muted)">${props[k].unit}</span></th>`).join('');
+
+  let tableRows = data.map((d, i) => {
+    let name = d.seriesName || `Series ${i + 1}`;
+    let cells = propKeys.map(k => {
+      let val = '-';
+      d.blocks.forEach(b => b.results.forEach(r => { if (r.label === k) val = r.value; }));
+      return `<td>${val}</td>`;
+    }).join('');
+    return `<tr><td style="color:${d.color}; font-weight:600; text-align:left;">${name}</td>${cells}</tr>`;
+  }).join('');
+
+  let options = propKeys.map(k => `<option value="${k}">${props[k].desc} (${k})</option>`).join('');
+
+  mount.innerHTML = `
+    <div class="results-panel" style="margin-top:20px;">
+      <div class="results-header">
+        <div class="results-title">
+          <span style="font-size:18px">📈</span> 
+          Trend Analysis: <span style="color:var(--accent-light)">${data.length} Series Comparison</span>
+        </div>
+      </div>
+      <div class="results-body" style="display:flex; flex-direction:column; gap:20px;">
+         
+         <!-- Chart Tools -->
+         <div style="display:flex; gap:10px; align-items:center; background:var(--bg-elevated); padding:12px 16px; border-radius:8px; border:1px solid var(--border);">
+            <label style="font-size:12px; color:var(--text-secondary); font-weight:600;">Plot Metric vs. Series:</label>
+            <select id="trend-metric-sel" style="width:250px; padding:6px 10px; font-size:12px; background:var(--bg-deep); border:1px solid var(--border); color:var(--text-primary); border-radius:6px; outline:none; cursor:pointer;">
+               ${options}
+            </select>
+            <div style="flex:1"></div>
+            <div style="font-size:11px; color:var(--text-muted);">Select a metric (e.g. Current, Potential) to view its distribution across all visible series.</div>
+         </div>
+         
+         <!-- Trend Chart -->
+         <div id="trend-plotly-chart" style="width:100%; height:320px; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated); overflow:hidden;"></div>
+         
+         <!-- Comparison Table -->
+         <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; background:var(--bg-elevated);">
+            <table class="trend-table" style="width:100%; border-collapse:collapse; text-align:right; font-size:12px; font-family:'JetBrains Mono', monospace;">
+               <thead style="background:var(--bg-input); border-bottom:1px solid var(--border); font-family:'Inter', sans-serif;">
+                 <tr>${tableHeaders}</tr>
+               </thead>
+               <tbody>
+                 ${tableRows}
+               </tbody>
+            </table>
+         </div>
+
+      </div>
+    </div>
+    <style>
+       .trend-table th, .trend-table td { padding: 8px 12px; }
+       .trend-table td { border-bottom: 1px solid var(--border-soft); }
+       .trend-table tbody tr:hover { background: var(--bg-hover); }
+       .trend-table th { color: var(--text-secondary); font-weight:600; text-transform:uppercase; font-size:10px; letter-spacing:0.5px; }
+    </style>
+    `;
+
+  // Make chart globally updatable
+  window._updateTrendChart = function (key) {
+    const p = props[key];
+    const trace = {
+      x: p.dataX, y: p.dataY,
+      type: 'scatter', mode: 'lines+markers',
+      marker: { color: p.colors, size: 10, line: { color: '#131921', width: 1.5 } },
+      line: { color: 'rgba(124, 147, 176, 0.4)', width: 2, dash: 'dot', shape: 'spline' }
+    };
+    const layout = {
+      paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+      margin: { l: 60, r: 30, t: 40, b: 80 },
+      font: { family: 'Inter', color: '#7c93b0' },
+      title: { text: `<b>${p.desc}</b> vs. Series`, font: { size: 14, color: '#dde6f0' } },
+      xaxis: { tickangle: 30, tickfont: { size: 11, family: 'JetBrains Mono' }, gridcolor: '#1c2840' },
+      yaxis: { title: `${key} (${p.unit})`, gridcolor: '#1c2840', zerolinecolor: '#263c6a' },
+      hovermode: 'closest'
+    };
+    Plotly.newPlot('trend-plotly-chart', [trace], layout, { displayModeBar: false, responsive: true });
+  };
+
+  const sel = document.getElementById('trend-metric-sel');
+  sel.onchange = (e) => window._updateTrendChart(e.target.value);
+
+  // Initial draw
+  if (propKeys.length > 0) {
+    setTimeout(() => window._updateTrendChart(propKeys[0]), 50);
+  }
+}
+
+function renderStatsBar(state) {
+  const bar = document.getElementById('statsBar');
+  const vis = state.series.filter(s => s.visible);
+  if (vis.length === 0) { bar.innerHTML = ''; return; }
+
+  const xs = vis.flatMap(s => s.xs), ys = vis.flatMap(s => s.ys);
+  const minV = Math.min(...xs).toFixed(3), maxV = Math.max(...xs).toFixed(3);
+  const minI = Math.min(...ys).toFixed(3), maxI = Math.max(...ys).toFixed(3);
+  const pts = xs.length;
+
+  bar.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Data Points</div><div class="stat-value" style="color:var(--accent-light)">${pts}</div></div>
+    <div class="stat-card"><div class="stat-label">X Min</div><div class="stat-value" style="color:var(--orange)">${minV}</div></div>
+    <div class="stat-card"><div class="stat-label">X Max</div><div class="stat-value" style="color:var(--orange)">${maxV}</div></div>
+    <div class="stat-card"><div class="stat-label">Y Min</div><div class="stat-value" style="color:var(--green)">${minI}</div></div>
+    <div class="stat-card"><div class="stat-label">Y Max</div><div class="stat-value" style="color:var(--green)">${maxI}</div></div>
+    `;
+}
+
+/* ── Data handling utils ─────────────────────────── */
+function parseRawText(raw) {
+  const rows = raw.trim().split('\n').filter(r => r.trim());
+  const xs = [], ys = [], zs = [];
+  for (const row of rows) {
+    const cols = row.trim().split(/[\t,;]+/).map(Number);
+    if (cols.length >= 2 && cols.every(c => !isNaN(c))) {
+      xs.push(cols[0]); ys.push(cols[1]);
+      if (cols[2] !== undefined && !isNaN(cols[2])) zs.push(cols[2]);
+    }
+  }
+  return { xs, ys, zs };
+}
+
+function handleAddSeries() {
+  const raw = document.getElementById('dataRawInput').value;
+  if (!raw.trim()) { showToast('Paste data first', 'error'); return; }
+
+  const { xs, ys, zs } = parseRawText(raw);
+  if (!xs.length) { showToast('Format error. Need 2 columns.', 'error'); return; }
+
+  const name = document.getElementById('seriesNameInput').value;
+  const state = store.getState();
+  const color = COLORS[state.series.length % COLORS.length];
+
+  store.addSeries({ name, xs, ys, zs, color, visible: true });
+  document.getElementById('dataRawInput').value = '';
+  showToast(`Added '${name}'(${xs.length} pts)`, 'success');
+}
+
+function handleLoadSample() {
+  const state = store.getState();
+  const cfg = TYPE_CONFIG[state.type];
+  const txt = cfg.sample.map(r => r.join('\t')).join('\n');
+  document.getElementById('dataRawInput').value = txt;
+  document.getElementById('seriesNameInput').value = 'Sample - ' + cfg.title.split(' ')[0];
+  showToast('Sample dataset ready. Click + Add', 'info');
+}
+
+function handleCSVImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (ext === 'xlsx' || ext === 'xls') {
+    const reader = new FileReader();
+    reader.onload = function (evt) {
+      try {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (json.length === 0) { showToast('Empty Excel file', 'error'); return; }
+
+        let maxCols = 0;
+        json.forEach(r => { if (r.length > maxCols) maxCols = r.length });
+        if (maxCols < 2) { showToast('Formatting error in Excel. Need at least 2 columns.', 'error'); return; }
+
+        const state = store.getState();
+        const colsPerSeries = (state.type === 'eis-nyquist' || state.type === 'eis-bode') ? 3 : 2;
+
+        let importedCount = 0;
+        for (let c = 0; c < maxCols; c += colsPerSeries) {
+          if (c + 1 >= maxCols) break;
+
+          let name = file.name.replace(/\.[^/.]+$/, "");
+          if (c > 0) name += ` (Col ${c + 1}-${Math.min(c + colsPerSeries, maxCols)})`;
+
+          // Attempt to find a long label header in first 3 rows for these columns
+          for (let rIdx = 0; rIdx < Math.min(3, json.length); rIdx++) {
+            let potentialName = json[rIdx][c] || json[rIdx][c + 1];
+            if (typeof potentialName === 'string' && potentialName.length > 5 && !potentialName.toLowerCase().includes('potential') && !potentialName.toLowerCase().includes('current')) {
+              name = potentialName.trim();
+              break;
+            }
+          }
+
+          const xs = [], ys = [], zs = [];
+          json.forEach(r => {
+            if (r.length > c + 1) {
+              let x = parseFloat(r[c]);
+              let y = parseFloat(r[c + 1]);
+              if (!isNaN(x) && !isNaN(y)) {
+                xs.push(x);
+                ys.push(y);
+                if (colsPerSeries === 3 && r.length > c + 2) {
+                  let z = parseFloat(r[c + 2]);
+                  if (!isNaN(z)) zs.push(z);
+                }
+              }
+            }
+          });
+
+          if (xs.length > 5) {
+            const color = COLORS[(state.series.length + importedCount) % COLORS.length];
+            store.addSeries({ name, xs, ys, zs, color, visible: true });
+            importedCount++;
+          }
+        }
+
+        if (importedCount > 0) {
+          showToast(`Successfully extracted ${importedCount} series from Excel`, 'success');
+        } else {
+          showToast('Could not find numerical data columns in Excel', 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error reading Excel file', 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+    return;
+  }
+
+  Papa.parse(file, {
+    skipEmptyLines: true,
+    complete(res) {
+      const parsed = res.data.filter(r => r.length >= 2 && !isNaN(parseFloat(r[0])));
+      const xs = [], ys = [], zs = [];
+      parsed.forEach(r => {
+        xs.push(parseFloat(r[0])); ys.push(parseFloat(r[1]));
+        if (r[2]) zs.push(parseFloat(r[2]));
+      });
+      if (!xs.length) { showToast('Formatting error in CSV', 'error'); return; }
+      const state = store.getState();
+      const color = COLORS[state.series.length % COLORS.length];
+      store.addSeries({
+        name: file.name.replace(/\.[^/.]+$/, ""),
+        xs, ys, zs, color, visible: true
+      });
+      showToast(`Imported ${file.name} `, 'success');
+    }
+  });
+  e.target.value = ''; // clear input
+}
+
+function handleSessionImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (re) => {
+    if (store.importSession(re.target.result)) {
+      showToast('Session restored successfully!', 'success');
+    } else {
+      showToast('Invalid session file format.', 'error');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+/* ── Utilities ───────────────────────────────────── */
+let toastTimeout;
+function showToast(msg, type = 'info') {
+  const t = els.toast;
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => { t.className = ''; }, 3000);
+}
+
+function hexToRgba(hex, a) {
+  const bg = parseInt(hex.replace('#', ''), 16);
+  return `rgba(${(bg >> 16) & 255}, ${(bg >> 8) & 255},${bg & 255},${a})`;
+}
+
+function getDotColor(type) {
+  const map = { 'cv': '#3b82f6', 'lsv': '#10b981', 'eis-nyquist': '#8b5cf6', 'eis-bode': '#f59e0b', 'gcd': '#06b6d4', 'ca': '#ef4444' };
+  return map[type] || '#fff';
+}
+
+function exportPlot() {
+  Plotly.downloadImage('plotly-chart', {
+    format: 'png', scale: 3,
+    filename: `ElectroChemLab_${store.getState().type}_${Date.now()} `
+  });
+}
+
+// ── Boot ──
+init();
+
+
+</script>
+</body>
+
+</html>

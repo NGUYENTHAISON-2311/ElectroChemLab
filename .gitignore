@@ -1,0 +1,31 @@
+# ML Pipeline (excluded from repo)
+ml_pipeline/
+feature_store/
+colab_export/
+Training_Eval
+
+# ML-related scripts and artifacts
+requirements.txt
+test_m1.py
+test_quick_eis.py
+tmp_bundler.py
+tmp_err_catcher.py
+pyrightconfig.json
+docx_content.txt
+EIS_ML_Pipeline_Architecture*
+README_WebApp.md
+electrochemical-analyzer.html
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# IDE / tooling
+.vscode/
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
