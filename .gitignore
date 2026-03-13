@@ -1,6 +1,9 @@
 # ML Pipeline (excluded from repo)
 ml_pipeline/
 feature_store/
+
+# Model checkpoints (tracked explicitly)
+!models/
 colab_export/
 Training_Eval
 
